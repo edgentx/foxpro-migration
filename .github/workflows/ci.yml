@@ -87,13 +87,21 @@ jobs:
           fi
           echo "golden reproduces exactly"
 
+      # Nice to have, never a gate. The org's artifact storage quota is
+      # currently exhausted, and a build that goes red because an upload could
+      # not find space is reporting on GitHub's billing rather than on this
+      # code. The test step above already fails loudly and names the failing
+      # tests in the log, which is the signal that matters; the .trx is for
+      # convenience when it is available.
       - name: Publish test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: test-results
           path: "**/results.trx"
           if-no-files-found: warn
+          retention-days: 5
 
   # A separate job because it needs docker rather than a .NET SDK: it builds the
   # real image, runs it, and re-captures the Swagger examples to prove the ones
