@@ -140,15 +140,19 @@ public static class OpenApiConventions
                 StatusCodes.Status400BadRequest => "problem.400",
                 StatusCodes.Status404NotFound => "problem.404",
                 StatusCodes.Status501NotImplemented => "problem.501",
-                _ => "problem.500",
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(statuses),
+                    status,
+                    "only statuses with a CAPTURED example can be documented. Provoke a real "
+                    + "response of this kind from tools/capture_examples.py first; do not "
+                    + "hand-write one."),
             };
 
             var description = status switch
             {
                 StatusCodes.Status400BadRequest => "The request parameters were not usable. RFC 7807 problem document.",
                 StatusCodes.Status404NotFound => "No such module in the Commonwealth's inventory. RFC 7807 problem document.",
-                StatusCodes.Status501NotImplemented => "The module is named in the inventory but its FoxPro source has not been supplied, so no logic exists for it. RFC 7807 problem document.",
-                _ => "Unhandled server error. RFC 7807 problem document.",
+                _ => "The module is named in the inventory but its FoxPro source has not been supplied, so no logic exists for it. RFC 7807 problem document.",
             };
 
             op.Response(
