@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../FoxPro.Domain/FoxPro.Domain.csproj" />
+  </ItemGroup>
+</Project>

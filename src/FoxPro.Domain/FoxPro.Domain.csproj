@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The translated FoxPro logic. Note what is NOT referenced here: no database
+    driver, no web framework, no configuration, no logging. If a package ever
+    needs adding to this file, that is the signal that logic has leaked out of
+    the domain and into infrastructure.
+  -->
+</Project>
