@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../FoxPro.Adapters.Sql/FoxPro.Adapters.Sql.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.10" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      Worked examples for every operation, captured from real calls against the
+      Commonwealth's extract by tools/capture_examples.py. Optional at build
+      time so the assembly can compile before the first capture; ci.yml fails
+      the build if it is missing or stale.
+    -->
+    <EmbeddedResource Include="openapi-examples.json" LogicalName="FoxPro.Api.openapi-examples.json" Condition="Exists('openapi-examples.json')" />
+  </ItemGroup>
+</Project>
