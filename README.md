@@ -132,7 +132,7 @@ docker run --rm -p 8080:8080 foxpro-migration
 open http://localhost:8080/swagger
 
 # Or with a local SDK
-dotnet test FoxPro.sln          # 45 tests, equivalence included
+dotnet test FoxPro.sln          # 48 tests, equivalence included
 dotnet run --project src/FoxPro.Api
 ```
 

@@ -26,6 +26,14 @@ jobs:
     # exactly one label equal to the scale set name, so the `[self-hosted, ...]`
     # form never matches it.
     runs-on: vforce360-arc
+    env:
+      # The ARC runner container is non-root, so setup-dotnet's default target
+      # of /usr/share/dotnet fails with a bare "Permission denied" and no hint
+      # about which directory it wanted. Point it at the runner's own temp,
+      # which is writable and disappears with the ephemeral pod.
+      DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@v4
 
