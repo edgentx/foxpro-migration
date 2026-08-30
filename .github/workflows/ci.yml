@@ -20,6 +20,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # First, because a workflow that fails validation produces a run with ZERO
+  # jobs and no log to read: the only signal is a red check with nothing behind
+  # it. actionlint catches that class before it is pushed, and it catches it for
+  # the same reason a human review does not: the `runner` context is legal in a
+  # step's env and illegal in a job's, and nothing about the file looks wrong.
+  workflows:
+    runs-on: vforce360-arc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the workflows
+        run: |
+          docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:latest -color
+
   build-and-test:
     # `vforce360-arc` is the org-scoped ARC scale set on the .148 rig. `runs-on`
     # must be the BARE scale-set name: ARC only matches a job whose runs-on is
@@ -27,11 +40,6 @@ jobs:
     # form never matches it.
     runs-on: vforce360-arc
     env:
-      # The ARC runner container is non-root, so setup-dotnet's default target
-      # of /usr/share/dotnet fails with a bare "Permission denied" and no hint
-      # about which directory it wanted. Point it at the runner's own temp,
-      # which is writable and disappears with the ephemeral pod.
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
     steps:
@@ -40,6 +48,16 @@ jobs:
       # The runners carry no .NET toolchain, and installing one on a cluster
       # host is how CI environments drift away from what CI actually runs.
       - uses: actions/setup-dotnet@v4
+        env:
+          # The ARC runner container is non-root, so setup-dotnet's default
+          # target of /usr/share/dotnet fails with a bare "Permission denied"
+          # and no hint about which directory it wanted. Point it at the
+          # runner's own temp, which is writable and disappears with the
+          # ephemeral pod. This has to be a STEP-level env: the `runner`
+          # context does not exist at job level, and using it there is a
+          # workflow validation error, which arrives as a run with zero jobs
+          # and no log to read.
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: "8.0.x"
 
@@ -95,7 +113,7 @@ jobs:
           set -euo pipefail
           docker rm -f foxpro-ci >/dev/null 2>&1 || true
           docker run -d --name foxpro-ci -p 18080:8080 foxpro-migration:ci
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             curl -sf http://127.0.0.1:18080/api/health >/dev/null && break
             sleep 2
           done
