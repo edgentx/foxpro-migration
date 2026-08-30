@@ -1,0 +1,90 @@
+# Values for the FoxPro migration demonstrator.
+#
+# The defaults here describe the live sandbox deployment, so `helm upgrade
+# --install` with no overrides reproduces what is running rather than replacing
+# it with something plausible. The deploy workflow supplies exactly one value at
+# release time: image.digest.
+
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  # The in-cluster registry, addressed by LAN IP because pods cannot resolve
+  # `localhost:32000` to the host's registry port.
+  registry: 192.168.0.118:32000
+  repository: edgent/foxpro-migration
+  tag: latest
+  # Set by CI to the digest of the image that build just pushed. When set it
+  # wins over tag, which is the only way to be certain the pod is running the
+  # bits this commit produced.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+  # HEADLESS, and not by preference. This cluster cannot allocate new
+  # ClusterIPs (cockpit#1142: the service CIDR is exhausted), so a Service with
+  # a virtual IP simply fails to create. ingress-nginx resolves the headless
+  # Service to its endpoints and proxies to the pod directly, which is how this
+  # host has been serving since it went up. Do not "fix" this to ClusterIP.
+  clusterIP: None
+
+ingress:
+  enabled: true
+  className: nginx
+  host: foxpro-demo.vforce360.ai
+  tls:
+    enabled: true
+    secretName: wildcard-vforce360-tls
+  annotations: {}
+
+database:
+  # sqlite | sqlserver
+  #
+  # sqlite reads the migrated extract of the two DBF tables the Commonwealth
+  # attached, which is baked into the image at /app/ma.db. That is what the
+  # demonstration runs on.
+  #
+  # sqlserver points the same adapters, sharing the same SQL, at the
+  # Commonwealth's target platform. Switching is this value plus a connection
+  # string from a Secret; no code changes. It has not been run against a live
+  # SQL Server, because none was supplied with the RFQ.
+  provider: sqlite
+  path: /app/ma.db
+  # Never a literal. When provider is sqlserver, name a Secret holding the
+  # connection string and it is mounted as Database__ConnectionString.
+  connectionStringSecret: ""
+  connectionStringKey: connection-string
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# The probe reads the migrated table through the SQL adapter, so a ready pod is
+# one whose data path works, not merely one whose process started.
+probes:
+  path: /api/health
+  initialDelaySeconds: 3
+  periodSeconds: 10
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

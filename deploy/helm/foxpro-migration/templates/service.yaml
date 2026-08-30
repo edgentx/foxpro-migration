@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "foxpro.name" . }}
+  labels:
+    {{- include "foxpro.labels" . | nindent 4 }}
+spec:
+  # Headless. See values.yaml: this cluster's service CIDR is exhausted, so a
+  # ClusterIP Service cannot be created at all. clusterIP is immutable on an
+  # existing Service, so changing this value would also break the upgrade of the
+  # live object rather than merely being slower.
+  clusterIP: {{ .Values.service.clusterIP | quote }}
+  selector:
+    {{- include "foxpro.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
