@@ -150,7 +150,6 @@ public static class Qr86_26Endpoints
             .WithTags(Tag)
             .WithName("Qr86_26Run")
             .Produces<RunSummaryDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status500InternalServerError, "application/problem+json")
             .WithOpenApi(op => op
                 .Describe(
                     "Execute QR86_26 as a batch job and return the run summary",
@@ -162,8 +161,7 @@ public static class Qr86_26Endpoints
                     + "The same execution is available with no HTTP server at all: "
                     + "`dotnet FoxPro.Api.dll --run QR86_26 --out ./out` writes qr86_26a.csv and "
                     + "qr86_26b.csv and exits, for a cron or SQL Agent schedule.")
-                .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics.")
-                .WithProblemResponses(StatusCodes.Status500InternalServerError));
+                .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics."));
 
         app.MapGet("/api/qr86_26/cap-movement", (
                 string? appgrp, string? date, int? limit,

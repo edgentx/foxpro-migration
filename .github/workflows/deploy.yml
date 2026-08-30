@@ -45,9 +45,11 @@ jobs:
           # Monotonic and derivable from the repository alone, so a tag is never
           # reused and never has to be looked up in the registry first.
           N="$(git rev-list --count HEAD)"
-          echo "number=${N}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${N}" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          {
+            echo "number=${N}"
+            echo "tag=v${N}"
+            echo "sha=$(git rev-parse --short=7 HEAD)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build the image
         env:
@@ -148,7 +150,7 @@ jobs:
           set -euo pipefail
           # Not "did helm say ok" but "does the thing the evaluator will open
           # actually work, end to end, through ingress and TLS".
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -sf "${PUBLIC_URL}/api/health" >/dev/null; then break; fi
             sleep 4
           done

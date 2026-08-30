@@ -10,28 +10,56 @@ name: CI
 #   3. The Swagger examples still match what the API actually returns.
 #
 # Everything else is a build.
+# Pull requests only. A `push` trigger alongside this one fires a SECOND
+# identical run for every branch push, which on a small self-hosted runner pool
+# means every check queues behind its own duplicate.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # First, because a workflow that fails validation produces a run with ZERO
+  # jobs and no log to read: the only signal is a red check with nothing behind
+  # it. actionlint catches that class before it is pushed, and it catches it for
+  # the same reason a human review does not: the `runner` context is legal in a
+  # step's env and illegal in a job's, and nothing about the file looks wrong.
+  workflows:
+    runs-on: vforce360-arc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the workflows
+        run: |
+          docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:latest -color
+
   build-and-test:
     # `vforce360-arc` is the org-scoped ARC scale set on the .148 rig. `runs-on`
     # must be the BARE scale-set name: ARC only matches a job whose runs-on is
     # exactly one label equal to the scale set name, so the `[self-hosted, ...]`
     # form never matches it.
     runs-on: vforce360-arc
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@v4
 
       # The runners carry no .NET toolchain, and installing one on a cluster
       # host is how CI environments drift away from what CI actually runs.
       - uses: actions/setup-dotnet@v4
+        env:
+          # The ARC runner container is non-root, so setup-dotnet's default
+          # target of /usr/share/dotnet fails with a bare "Permission denied"
+          # and no hint about which directory it wanted. Point it at the
+          # runner's own temp, which is writable and disappears with the
+          # ephemeral pod. This has to be a STEP-level env: the `runner`
+          # context does not exist at job level, and using it there is a
+          # workflow validation error, which arrives as a run with zero jobs
+          # and no log to read.
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: "8.0.x"
 
@@ -61,43 +89,44 @@ jobs:
           fi
           echo "golden reproduces exactly"
 
-      - name: Publish test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: "**/results.trx"
-          if-no-files-found: warn
-
-  # A separate job because it needs docker rather than a .NET SDK: it builds the
-  # real image, runs it, and re-captures the Swagger examples to prove the ones
-  # committed to the repository are still what the API returns. An example that
-  # has drifted from reality is worse than no example, because an evaluator
-  # trusts it.
-  examples-are-still-real:
-    runs-on: vforce360-arc
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build the image
-        run: docker build -t foxpro-migration:ci .
-
-      - name: Run it and re-capture the examples
+      # The examples the Swagger document publishes are CAPTURED from real
+      # responses, so the only way to know they are still true is to ask the
+      # running application again and diff.
+      #
+      # This used to build the container image and run that. On an ephemeral
+      # runner with no layer cache, pulling the SDK and aspnet images and
+      # restoring from scratch took over fifteen minutes per pull request, for
+      # a check that has nothing to do with the container. The application is
+      # already built two steps above, so run THAT.
+      - name: Run the API and re-capture the examples
+        env:
+          # ABSOLUTE. `dotnet run` sets the working directory to the PROJECT
+          # directory, not the repository root, so a relative path here resolves
+          # against src/FoxPro.Api and SQLite reports only "unable to open
+          # database file".
+          DB_PATH: ${{ github.workspace }}/data/ma.db
         run: |
           set -euo pipefail
-          docker rm -f foxpro-ci >/dev/null 2>&1 || true
-          docker run -d --name foxpro-ci -p 18080:8080 foxpro-migration:ci
-          for i in $(seq 1 40); do
+          dotnet run --project src/FoxPro.Api -c Release --no-build --no-launch-profile \
+            --urls http://127.0.0.1:18080 > /tmp/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+
+          for _ in $(seq 1 40); do
             curl -sf http://127.0.0.1:18080/api/health >/dev/null && break
             sleep 2
           done
-          curl -sf http://127.0.0.1:18080/api/health
+          if ! curl -sf http://127.0.0.1:18080/api/health; then
+            echo "::error::the API did not come up; its log follows"
+            cat /tmp/api.log
+            exit 1
+          fi
 
           python3 tools/capture_examples.py \
             --base http://127.0.0.1:18080 \
             --out /tmp/recaptured.json
+          curl -sf http://127.0.0.1:18080/swagger/v1/swagger.json -o /tmp/swagger.json
 
-      - name: Compare against what is committed
+      - name: The committed examples are still what the API returns
         run: |
           set -euo pipefail
           # _meta carries the capture timestamp and origin, which differ by
@@ -125,7 +154,6 @@ jobs:
       - name: Every operation carries prefilled parameters and a response example
         run: |
           set -euo pipefail
-          curl -sf http://127.0.0.1:18080/swagger/v1/swagger.json -o /tmp/swagger.json
           python3 - <<'PY'
           import json, sys
           d = json.load(open("/tmp/swagger.json"))
@@ -152,6 +180,23 @@ jobs:
           print(f"{len(ops)} operations, {modules} module endpoints, every parameter and response documented")
           PY
 
-      - name: Stop the container
+      - name: Stop the API
         if: always()
-        run: docker rm -f foxpro-ci >/dev/null 2>&1 || true
+        run: |
+          if [ -f /tmp/api.pid ]; then kill "$(cat /tmp/api.pid)" 2>/dev/null || true; fi
+
+      # Nice to have, never a gate. The org's artifact storage quota is
+      # currently exhausted, and a build that goes red because an upload could
+      # not find space is reporting on GitHub's billing rather than on this
+      # code. The test step above already fails loudly and names the failing
+      # tests in the log, which is the signal that matters; the .trx is for
+      # convenience when it is available.
+      - name: Publish test results
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/results.trx"
+          if-no-files-found: warn
+          retention-days: 5

@@ -132,7 +132,7 @@ docker run --rm -p 8080:8080 foxpro-migration
 open http://localhost:8080/swagger
 
 # Or with a local SDK
-dotnet test FoxPro.sln          # 45 tests, equivalence included
+dotnet test FoxPro.sln          # 48 tests, equivalence included
 dotnet run --project src/FoxPro.Api
 ```
 
@@ -223,6 +223,21 @@ CI re-captures and diffs on every run, so an example that has drifted from
 reality fails a build instead of misleading a reader. Parameters arrive
 prefilled with values that exist in the data (`appgrp=DCAM`, `date=2025-06-27`,
 `q=park`), and both success and RFC 7807 failure bodies are shown.
+
+Two rules keep that claim precise:
+
+- **A status that cannot be provoked is not documented.** The 400 example is a
+  real response to `?limit=abc`. There is no 500 example, because nothing can
+  produce one on demand and a fabricated one would be exactly the thing this
+  repository refuses to ship. An earlier version derived the 400 from the 404
+  by editing fields, and it went out carrying the 404's `instance` path beside
+  a message about `limit`: an example that could not have come from any real
+  call, on the page whose whole job is to show what real calls look like.
+- **Three fields are normalized, and only three.** `correlation_id`,
+  `started_at` and `duration_ms` are per-request by nature and would differ on
+  every capture, which would make the CI diff fail every run and teach everyone
+  to ignore it. They carry fixed placeholder values, recorded in the file's
+  `_meta`. Nothing else in any example is touched.
 
 | | |
 |---|---|
