@@ -3,7 +3,12 @@
 # ARC runners are ephemeral and installing toolchains on cluster hosts is how
 # build environments drift away from CI.
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-ARG VERSION=0.0.0
+# NOT named VERSION. Docker exposes build args as environment variables to every
+# RUN in the stage, and MSBuild reads environment variables as properties, so an
+# arg called VERSION silently becomes the `Version` property for every project.
+# A tag like `v8` is a perfectly good docker tag and not a valid assembly
+# version, so `dotnet restore` fails before it has restored anything.
+ARG BUILD_NUMBER=0
 WORKDIR /src
 
 # Restore against the project files alone first, so a source-only change reuses
@@ -26,7 +31,7 @@ COPY . .
 RUN dotnet test tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj -c Release --nologo
 
 RUN dotnet publish src/FoxPro.Api/FoxPro.Api.csproj -c Release -o /app/publish \
-    /p:UseAppHost=false /p:Version=${VERSION}
+    /p:UseAppHost=false /p:Version=0.1.${BUILD_NUMBER}
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app

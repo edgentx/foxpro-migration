@@ -44,19 +44,22 @@ jobs:
           set -euo pipefail
           # Monotonic and derivable from the repository alone, so a tag is never
           # reused and never has to be looked up in the registry first.
-          echo "tag=v$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          N="$(git rev-list --count HEAD)"
+          echo "number=${N}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${N}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build the image
         env:
           VERSION: ${{ steps.version.outputs.tag }}
+          BUILD_NUMBER: ${{ steps.version.outputs.number }}
           SHORT_SHA: ${{ steps.version.outputs.sha }}
         run: |
           set -euo pipefail
           # The Dockerfile runs the equivalence test as a build stage, so this
           # step fails before anything is pushed if the translated module has
           # stopped agreeing with the FoxPro original.
-          docker build --build-arg "VERSION=${VERSION}" \
+          docker build --build-arg "BUILD_NUMBER=${BUILD_NUMBER}" \
             -t "${REGISTRY}/${IMAGE_REPO}:${VERSION}" \
             -t "${REGISTRY}/${IMAGE_REPO}:${SHORT_SHA}" \
             -t "${REGISTRY}/${IMAGE_REPO}:latest" .
