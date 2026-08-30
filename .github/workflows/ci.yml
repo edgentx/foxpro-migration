@@ -1,0 +1,157 @@
+name: CI
+
+# Runs on every pull request and on every push that is not a release. What it
+# checks, in order of how much it matters:
+#
+#   1. The translated QR86_26 still agrees with the FoxPro original, cell for
+#      cell, on the Commonwealth's own data.
+#   2. The committed oracle output is still what the oracle produces, so nobody
+#      can quietly move the golden to make a divergence go away.
+#   3. The Swagger examples still match what the API actually returns.
+#
+# Everything else is a build.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # `vforce360-arc` is the org-scoped ARC scale set on the .148 rig. `runs-on`
+    # must be the BARE scale-set name: ARC only matches a job whose runs-on is
+    # exactly one label equal to the scale set name, so the `[self-hosted, ...]`
+    # form never matches it.
+    runs-on: vforce360-arc
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runners carry no .NET toolchain, and installing one on a cluster
+      # host is how CI environments drift away from what CI actually runs.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore FoxPro.sln
+
+      - name: Build
+        run: dotnet build FoxPro.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test FoxPro.sln -c Release --no-build --nologo --logger "trx;LogFileName=results.trx"
+
+      # The golden file is the whole equivalence argument, so it has to be
+      # reproducible from the oracle rather than a file somebody once generated
+      # and then edited. Regenerating and diffing is what makes "proven against
+      # the original" a claim CI can defend.
+      - name: The committed golden is what the VFP oracle produces
+        run: |
+          set -euo pipefail
+          python3 tools/vfp_oracle.py --db data/ma.db --out /tmp/regenerated.golden.json
+          if ! diff -q tests/FoxPro.Domain.Tests/golden/qr86_26.golden.json /tmp/regenerated.golden.json; then
+            echo "::error::the committed golden file is not what tools/vfp_oracle.py produces from data/ma.db."
+            echo "Either the oracle changed (then regenerate and REVIEW the diff, because it moves the"
+            echo "Commonwealth's numbers) or the golden was hand-edited (then do not)."
+            diff -u tests/FoxPro.Domain.Tests/golden/qr86_26.golden.json /tmp/regenerated.golden.json | head -50
+            exit 1
+          fi
+          echo "golden reproduces exactly"
+
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/results.trx"
+          if-no-files-found: warn
+
+  # A separate job because it needs docker rather than a .NET SDK: it builds the
+  # real image, runs it, and re-captures the Swagger examples to prove the ones
+  # committed to the repository are still what the API returns. An example that
+  # has drifted from reality is worse than no example, because an evaluator
+  # trusts it.
+  examples-are-still-real:
+    runs-on: vforce360-arc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t foxpro-migration:ci .
+
+      - name: Run it and re-capture the examples
+        run: |
+          set -euo pipefail
+          docker rm -f foxpro-ci >/dev/null 2>&1 || true
+          docker run -d --name foxpro-ci -p 18080:8080 foxpro-migration:ci
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:18080/api/health >/dev/null && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:18080/api/health
+
+          python3 tools/capture_examples.py \
+            --base http://127.0.0.1:18080 \
+            --out /tmp/recaptured.json
+
+      - name: Compare against what is committed
+        run: |
+          set -euo pipefail
+          # _meta carries the capture timestamp and origin, which differ by
+          # construction on every run. Everything else must be identical.
+          python3 - <<'PY'
+          import json, sys
+          def body(p):
+              d = json.load(open(p))
+              d.pop("_meta", None)
+              return d
+          committed = body("src/FoxPro.Api/openapi-examples.json")
+          fresh = body("/tmp/recaptured.json")
+          if committed == fresh:
+              print(f"{len(committed)} examples match the live responses")
+              sys.exit(0)
+          print("::error::the committed Swagger examples no longer match what the API returns.")
+          print("Re-run: python3 tools/capture_examples.py --base http://127.0.0.1:8080 \\")
+          print("          --out src/FoxPro.Api/openapi-examples.json")
+          for k in sorted(set(committed) | set(fresh)):
+              if committed.get(k) != fresh.get(k):
+                  print(f"  differs: {k}")
+          sys.exit(1)
+          PY
+
+      - name: Every operation carries prefilled parameters and a response example
+        run: |
+          set -euo pipefail
+          curl -sf http://127.0.0.1:18080/swagger/v1/swagger.json -o /tmp/swagger.json
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open("/tmp/swagger.json"))
+          ops = [(p, m, o) for p, ms in d["paths"].items() for m, o in ms.items()]
+          problems = []
+          for path, method, op in ops:
+              if not op.get("description"):
+                  problems.append(f"{method.upper()} {path}: no description")
+              for p in op.get("parameters", []):
+                  if "example" not in p:
+                      problems.append(f"{method.upper()} {path}: parameter {p['name']} has no example")
+              for code, r in op.get("responses", {}).items():
+                  for ct, c in r.get("content", {}).items():
+                      if "example" not in c:
+                          problems.append(f"{method.upper()} {path}: {code} {ct} has no example")
+          modules = sum(1 for p, _, _ in ops if p.startswith("/api/modules/") and p.endswith("/run"))
+          if modules != 199:
+              problems.append(f"expected 199 module endpoints in the document, found {modules}")
+          if problems:
+              print("::error::the published API document is missing worked examples:")
+              for x in problems[:40]:
+                  print(f"  {x}")
+              sys.exit(1)
+          print(f"{len(ops)} operations, {modules} module endpoints, every parameter and response documented")
+          PY
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f foxpro-ci >/dev/null 2>&1 || true

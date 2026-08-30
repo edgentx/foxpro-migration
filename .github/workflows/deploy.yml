@@ -1,0 +1,192 @@
+name: Build and Deploy
+
+# Merge to main deploys. There is no separate release ceremony: this is a
+# demonstrator for a single RFQ, and what merges green should be what the
+# evaluator sees.
+#
+# The runner, the registry and the digest-pinned helm invocation mirror
+# edgentx/cockpit's deploy workflow, because that is the pattern this cluster is
+# already operated with.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-foxpro-migration
+  cancel-in-progress: false
+
+env:
+  # The .148 rig's docker daemon already lists this in insecure-registries, and
+  # pods pull from the same LAN address (they cannot resolve `localhost:32000`
+  # to the .118 host's registry port).
+  REGISTRY: "192.168.0.118:32000"
+  IMAGE_REPO: "edgent/foxpro-migration"
+  NAMESPACE: "vforce-lakehouse-sandbox"
+  RELEASE: "foxpro-demo"
+  HELM_DIR: "deploy/helm/foxpro-migration"
+  PUBLIC_URL: "https://foxpro-demo.vforce360.ai"
+
+jobs:
+  deploy:
+    # `vforce360-deploy` is the ARC scale set that carries the two privileges
+    # this job needs: the .148 host docker socket and kubectl credentials for
+    # the .118 cluster. `runs-on` must be the bare scale-set name.
+    runs-on: vforce360-deploy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        run: |
+          set -euo pipefail
+          # Monotonic and derivable from the repository alone, so a tag is never
+          # reused and never has to be looked up in the registry first.
+          echo "tag=v$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          SHORT_SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # The Dockerfile runs the equivalence test as a build stage, so this
+          # step fails before anything is pushed if the translated module has
+          # stopped agreeing with the FoxPro original.
+          docker build --build-arg "VERSION=${VERSION}" \
+            -t "${REGISTRY}/${IMAGE_REPO}:${VERSION}" \
+            -t "${REGISTRY}/${IMAGE_REPO}:${SHORT_SHA}" \
+            -t "${REGISTRY}/${IMAGE_REPO}:latest" .
+
+      - name: Push
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          SHORT_SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for t in "${VERSION}" "${SHORT_SHA}" latest; do
+            docker push "${REGISTRY}/${IMAGE_REPO}:${t}"
+          done
+
+      - name: Resolve the digest the registry accepted
+        id: digest
+        env:
+          SHORT_SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # RepoDigests is what the registry replied with on push, and what the
+          # node reports back in containerStatuses[].imageID, so it is the one
+          # identity the cluster will agree with. Deploying by tag instead would
+          # walk straight into the microk8s tag cache, which serves a stale
+          # image for a tag it has already seen.
+          D="$(docker image inspect "${REGISTRY}/${IMAGE_REPO}:${SHORT_SHA}" \
+                --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+               | grep "^${REGISTRY}/${IMAGE_REPO}@" | head -n1 | cut -d@ -f2)"
+          case "${D}" in
+            sha256:*) ;;
+            *) echo "::error::could not resolve a digest for the image just pushed; refusing to deploy by tag"; exit 1 ;;
+          esac
+          echo "digest=${D}" >> "$GITHUB_OUTPUT"
+          echo "resolved ${D}"
+
+      - name: Adopt the objects that were created by hand
+        run: |
+          set -euo pipefail
+          # The live Deployment, Service and Ingress named foxpro-demo were
+          # created with `kubectl apply` before this repository existed. Helm
+          # refuses to adopt an object that does not already carry its ownership
+          # metadata ("invalid ownership metadata"), so an upgrade would fail on
+          # the first resource and leave a half-applied release.
+          #
+          # Stamping the metadata is the alternative to deleting and recreating,
+          # and it is the right one: delete-and-recreate takes the host down,
+          # and the Service's clusterIP and the Deployment's selector are
+          # immutable fields that a recreate would be free to change silently.
+          #
+          # Idempotent by construction: after the first deploy the objects are
+          # already Helm's and the loop is a no-op.
+          for kind in deployment service ingress; do
+            if ! kubectl -n "${NAMESPACE}" get "${kind}" "${RELEASE}" >/dev/null 2>&1; then
+              echo "  ${kind}/${RELEASE}: not present, helm will create it"
+              continue
+            fi
+            owner="$(kubectl -n "${NAMESPACE}" get "${kind}" "${RELEASE}" \
+                      -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)"
+            if [ "${owner}" = "Helm" ]; then
+              echo "  ${kind}/${RELEASE}: already owned by helm"
+              continue
+            fi
+            echo "  ${kind}/${RELEASE}: adopting into release ${RELEASE}"
+            kubectl -n "${NAMESPACE}" annotate --overwrite "${kind}" "${RELEASE}" \
+              "meta.helm.sh/release-name=${RELEASE}" \
+              "meta.helm.sh/release-namespace=${NAMESPACE}"
+            kubectl -n "${NAMESPACE}" label --overwrite "${kind}" "${RELEASE}" \
+              "app.kubernetes.io/managed-by=Helm"
+          done
+
+      - name: Helm deploy
+        env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          set -euo pipefail
+          helm upgrade --install "${RELEASE}" "${HELM_DIR}" \
+            --namespace "${NAMESPACE}" --create-namespace \
+            --set "image.registry=${REGISTRY}" \
+            --set "image.repository=${IMAGE_REPO}" \
+            --set "image.digest=${DIGEST}" \
+            --wait --timeout 5m
+          kubectl -n "${NAMESPACE}" rollout status "deployment/${RELEASE}" --timeout=5m
+
+      - name: Smoke test the published host
+        run: |
+          set -euo pipefail
+          # Not "did helm say ok" but "does the thing the evaluator will open
+          # actually work, end to end, through ingress and TLS".
+          for i in $(seq 1 30); do
+            if curl -sf "${PUBLIC_URL}/api/health" >/dev/null; then break; fi
+            sleep 4
+          done
+
+          HEALTH="$(curl -sf "${PUBLIC_URL}/api/health")"
+          echo "health: ${HEALTH}"
+          echo "${HEALTH}" | grep -q '"status":"ok"'
+
+          # The Swagger document is the deliverable, so its shape is part of the
+          # smoke test: all 199 modules present, and the served document must
+          # point at THIS host rather than the pod's internal origin.
+          curl -sf "${PUBLIC_URL}/swagger/v1/swagger.json" -o /tmp/swagger.json
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open("/tmp/swagger.json"))
+          ops = [(p, m) for p, ms in d["paths"].items() for m in ms]
+          modules = sum(1 for p, _ in ops if p.startswith("/api/modules/") and p.endswith("/run"))
+          servers = [s.get("url") for s in d.get("servers", [])]
+          print(f"operations={len(ops)} modules={modules} servers={servers}")
+          if modules != 199:
+              print(f"::error::expected 199 module endpoints in the deployed document, found {modules}")
+              sys.exit(1)
+          if servers != ["/"]:
+              print(f"::error::the deployed document advertises {servers}; Try-it-out must resolve relative to the host that served it")
+              sys.exit(1)
+          PY
+
+          curl -sf -o /dev/null -w "swagger ui: %{http_code}\n" "${PUBLIC_URL}/swagger/index.html"
+
+      - name: Summary
+        if: always()
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          {
+            echo "### Deployed \`${VERSION}\`"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| image | \`${REGISTRY}/${IMAGE_REPO}@${DIGEST}\` |"
+            echo "| release | \`${RELEASE}\` in \`${NAMESPACE}\` |"
+            echo "| swagger | ${PUBLIC_URL}/swagger |"
+          } >> "$GITHUB_STEP_SUMMARY"
