@@ -1,0 +1,50 @@
+using FoxPro.Domain.Qr86_26;
+using FoxPro.Ports;
+
+namespace FoxPro.Adapters.Sql;
+
+/// <summary>
+/// Extracts X86_26 journal lines from SQL. One SQL statement, both providers.
+/// </summary>
+/// <remarks>
+/// The projection names every column the module reads and nothing else. That is
+/// not micro-optimization: an explicit column list is what makes a schema change
+/// on the Commonwealth's side fail here, loudly, in the adapter, instead of
+/// arriving in the domain as a silently absent field.
+/// </remarks>
+public sealed class SqlJournalLineSource : SqlSource, IJournalLineSource
+{
+    const string Sql = """
+        SELECT lineamt, incdec, mdnum, actnum, level0, app_grp, mpc, accept
+        FROM x86_26
+        """;
+
+    public SqlJournalLineSource(string connectionString, SqlProvider provider)
+        : base(connectionString, provider)
+    {
+    }
+
+    public IReadOnlyList<JournalLine> JournalLines()
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = Sql;
+
+        var rows = new List<JournalLine>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            rows.Add(new JournalLine(
+                LineAmt: Number(reader["lineamt"]),
+                IncDec: Integer(reader["incdec"]),
+                MdNum: Text(reader["mdnum"]),
+                ActNum: Text(reader["actnum"]),
+                Level0: Integer(reader["level0"]),
+                AppGrp: Text(reader["app_grp"]),
+                Mpc: Text(reader["mpc"]),
+                Accept: IsoDate(reader["accept"])));
+        }
+
+        return rows;
+    }
+}

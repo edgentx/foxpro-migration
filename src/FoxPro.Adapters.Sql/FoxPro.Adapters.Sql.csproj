@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../FoxPro.Ports/FoxPro.Ports.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      Both providers ship. SQLite is what the demonstration extract lives in;
+      SqlClient is the Commonwealth's target platform per the RFQ. The SQL text
+      is shared, so having both compiled is what makes the swap a configuration
+      change rather than a porting exercise.
+    -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The RFQ's inventory spreadsheet, as CSV, embedded so the image carries it. -->
+    <EmbeddedResource Include="../../data/module-inventory.csv" LogicalName="FoxPro.Adapters.Sql.module-inventory.csv" />
+  </ItemGroup>
+</Project>
