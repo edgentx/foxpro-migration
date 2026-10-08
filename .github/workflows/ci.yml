@@ -11,8 +11,10 @@ name: CI
 #
 # Everything else is a build.
 # Pull requests only. A `push` trigger alongside this one fires a SECOND
-# identical run for every branch push, which on a small self-hosted runner pool
-# means every check queues behind its own duplicate.
+# identical run for every branch push, which on a small runner pool means every
+# check queues behind its own duplicate. Pull requests run on GitHub-hosted
+# ubuntu-latest (owner decision 2026-10-05); nothing here runs on a push to main,
+# so no job is routed to the .118 pools.
 on:
   pull_request:
   workflow_dispatch:
@@ -28,7 +30,7 @@ jobs:
   # the same reason a human review does not: the `runner` context is legal in a
   # step's env and illegal in a job's, and nothing about the file looks wrong.
   workflows:
-    runs-on: vforce360-arc
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Lint the workflows
@@ -36,11 +38,7 @@ jobs:
           docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:latest -color
 
   build-and-test:
-    # `vforce360-arc` is the org-scoped ARC scale set on the .148 rig. `runs-on`
-    # must be the BARE scale-set name: ARC only matches a job whose runs-on is
-    # exactly one label equal to the scale set name, so the `[self-hosted, ...]`
-    # form never matches it.
-    runs-on: vforce360-arc
+    runs-on: ubuntu-latest
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"

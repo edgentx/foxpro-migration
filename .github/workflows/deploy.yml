@@ -32,6 +32,7 @@ jobs:
     # `vforce360-deploy` is the ARC scale set that carries the two privileges
     # this job needs: the .148 host docker socket and kubectl credentials for
     # the .118 cluster. `runs-on` must be the bare scale-set name.
+    # Stays on the legacy label: Docker daemon and kubectl credentials for the cluster. Follow-up: platform-ops#259.
     runs-on: vforce360-deploy
     steps:
       - uses: actions/checkout@v4
