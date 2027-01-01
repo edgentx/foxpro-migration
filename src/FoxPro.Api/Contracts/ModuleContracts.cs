@@ -56,7 +56,7 @@ public sealed record ListResponse<T>(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("rows")] IReadOnlyList<T> Rows);
 
-/// <summary>Liveness plus the two numbers that say the adapters can actually read.</summary>
+/// <summary>Readiness, plus the numbers that say the adapters can actually read.</summary>
 public sealed record HealthDto(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("provider")] string Provider,

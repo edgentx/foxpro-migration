@@ -241,7 +241,7 @@ Two rules keep that claim precise:
 
 | | |
 |---|---|
-| `GET /api/health` | Liveness proven by reading the migrated table through the adapter |
+| `GET /api/health` | Readiness, proven by reading the migrated table through the adapter |
 | `GET /api/modules` | The 199-module inventory with each module's true state |
 | `GET /api/modules/{prg}` | One module's entry |
 | `GET /api/modules/{prg}/run` | One per module: QR86_26 runs and returns its summary, the other 198 answer 501 |

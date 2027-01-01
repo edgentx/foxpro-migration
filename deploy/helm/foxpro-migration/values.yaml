@@ -65,10 +65,12 @@ resources:
     cpu: 500m
     memory: 256Mi
 
-# The probe reads the migrated table through the SQL adapter, so a ready pod is
-# one whose data path works, not merely one whose process started.
+# Readiness reads the migrated table through the SQL adapter, so a ready pod is
+# one whose data path works. Liveness does not touch the database: restarting a
+# pod does not bring a database back.
 probes:
-  path: /api/health
+  readinessPath: /api/health
+  livenessPath: /healthz/live
   initialDelaySeconds: 3
   periodSeconds: 10
 

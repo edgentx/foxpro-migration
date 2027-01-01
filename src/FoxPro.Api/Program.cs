@@ -163,10 +163,15 @@ app.UseSwaggerUI(o =>
 app.MapGet("/", () => Results.Redirect("/swagger"))
     .ExcludeFromDescription();
 
+// For the orchestrator's liveness probe: the process answers, and that is all it
+// says. It is not part of the published API.
+app.MapGet("/healthz/live", () => Results.Text("alive"))
+    .ExcludeFromDescription();
+
 app.MapGet("/api/health", async (IJournalLineSource journal, IModuleInventory inv, CancellationToken cancellationToken) =>
     {
-        // Liveness that means something: it proves the adapters can read the
-        // migrated tables, not merely that the process is up.
+        // Readiness: it proves the adapters can read the migrated tables, not
+        // merely that the process is up.
         var lines = await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false);
         var modules = inv.All();
         return Results.Ok(new HealthDto(
@@ -181,7 +186,7 @@ app.MapGet("/api/health", async (IJournalLineSource journal, IModuleInventory in
     .Produces<HealthDto>(StatusCodes.Status200OK)
     .Document(op => op
         .Describe(
-            "Liveness, proven by reading the migrated tables",
+            "Readiness, proven by reading the migrated tables",
             "Returns ok only if the SQL adapter can actually read X86_26, so a green probe means the "
             + "data path works rather than that the process started. Reports which provider is "
             + "configured and how much of the inventory is migrated.")
