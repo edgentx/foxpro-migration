@@ -57,7 +57,7 @@ public static class Qr86_26Endpoints
             // opaque 200. A generated client is only as good as this line.
             .Produces<TableResponse<Qr86_26aDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "QR86_26A: cap movement by accept date, rolled up the four-level hierarchy",
                     "The first of the two tables QR86_26.PRG writes. The FoxPro module scans X86_26 "
@@ -106,7 +106,7 @@ public static class Qr86_26Endpoints
             .WithName("Qr86_26TableB")
             .Produces<TableResponse<Qr86_26bDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "QR86_26B: the same rollup without the date dimension, plus the no-budget marks",
                     "The second table QR86_26.PRG writes. Same four-node rollup as QR86_26A but keyed "
@@ -150,7 +150,7 @@ public static class Qr86_26Endpoints
             .WithTags(Tag)
             .WithName("Qr86_26Run")
             .Produces<RunSummaryDto>(StatusCodes.Status200OK)
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "Execute QR86_26 as a batch job and return the run summary",
                     "The RFQ requires each module to run both on demand and unattended. This is the "
@@ -187,7 +187,7 @@ public static class Qr86_26Endpoints
             .WithName("Qr86_26CapMovement")
             .Produces<ListResponse<CapMovementDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "Cap movement by day: QR86_26A restricted to its application-group rows",
                     "A convenience view over QR86_26A: the level-1 rows, sorted by accept date then "

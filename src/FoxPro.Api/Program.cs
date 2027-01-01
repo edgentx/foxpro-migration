@@ -11,7 +11,7 @@ using FoxPro.Api.Endpoints;
 using FoxPro.Api.Infrastructure;
 using FoxPro.Ports;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -60,6 +60,10 @@ builder.Services.AddProblemDetails(o =>
     {
         ctx.ProblemDetails.Instance = ctx.HttpContext.Request.Path;
         ctx.ProblemDetails.Extensions["correlation_id"] = CorrelationIdMiddleware.Of(ctx.HttpContext);
+
+        // .NET 10 adds a second identifier to every problem document. This API
+        // publishes one, the correlation id, and one is what a caller quotes.
+        ctx.ProblemDetails.Extensions.Remove("traceId");
     };
 });
 
@@ -69,7 +73,7 @@ builder.Services.AddProblemDetails(o =>
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 
@@ -100,10 +104,12 @@ builder.Services.AddSwaggerGen(c =>
     });
 
     c.SchemaFilter<DtoExampleSchemaFilter>();
+    c.OperationFilter<EndpointDocumentationFilter>();
 
     // 199 module operations plus the module surface: without stable, unique ids
     // the generated document is unusable by a client generator.
-    c.CustomOperationIds(d => d.ActionDescriptor.AttributeRouteInfo?.Name);
+    c.CustomOperationIds(d => d.ActionDescriptor.EndpointMetadata
+        .OfType<IEndpointNameMetadata>().LastOrDefault()?.EndpointName);
 
     var xml = Path.Combine(AppContext.BaseDirectory, "FoxPro.Api.xml");
     if (File.Exists(xml))
@@ -177,7 +183,7 @@ app.MapGet("/api/health", (IJournalLineSource journal, IModuleInventory inv) =>
     .WithTags("Operations")
     .WithName("Health")
     .Produces<HealthDto>(StatusCodes.Status200OK)
-    .WithOpenApi(op => op
+    .Document(op => op
         .Describe(
             "Liveness, proven by reading the migrated tables",
             "Returns ok only if the SQL adapter can actually read X86_26, so a green probe means the "
@@ -197,7 +203,7 @@ app.MapGet("/api/qrcap1/programs", (string? q, int? limit, IProgramCatalog catal
     .WithName("Qrcap1Programs")
     .Produces<ListResponse<ProgramSummaryDto>>(StatusCodes.Status200OK)
     .ProducesProblem(StatusCodes.Status400BadRequest, "application/problem+json")
-    .WithOpenApi(op => op
+    .Document(op => op
         .Describe(
             "The capital program summary from the migrated QRCAP1 table",
             "QRCAP1.DBF was attached to the RFQ as an output table and migrated into SQL. This "

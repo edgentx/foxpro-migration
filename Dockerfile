@@ -2,7 +2,10 @@
 # this image, and the deploy runner only needs docker. That is deliberate — the
 # ARC runners are ephemeral and installing toolchains on cluster hosts is how
 # build environments drift away from CI.
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+#
+# Both base images are pinned by digest. To move them, resolve the digest of the
+# current 10.0 tag and change the tag and the digest together.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 # NOT named VERSION. Docker exposes build args as environment variables to every
 # RUN in the stage, and MSBuild reads environment variables as properties, so an
 # arg called VERSION silently becomes the `Version` property for every project.
@@ -33,7 +36,7 @@ RUN dotnet test tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj -c Release 
 RUN dotnet publish src/FoxPro.Api/FoxPro.Api.csproj -c Release -o /app/publish \
     /p:UseAppHost=false /p:Version=0.1.${BUILD_NUMBER}
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 

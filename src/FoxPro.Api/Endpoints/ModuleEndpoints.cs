@@ -73,7 +73,7 @@ public static class ModuleEndpoints
             .WithName("ModuleInventory")
             .Produces<ModuleInventoryDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "The Commonwealth's 199-module inventory, with each module's true state",
                     "Every module named in the RFQ's inventory spreadsheet, and for each one an honest "
@@ -104,7 +104,7 @@ public static class ModuleEndpoints
             .WithName("ModuleDetail")
             .Produces<ModuleDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     "One module's entry in the inventory",
                     "Looks a FoxPro program name up in the inventory and reports its grouping, its "
@@ -142,7 +142,7 @@ public static class ModuleEndpoints
                 Results.Redirect("/api/qr86_26/run", permanent: false, preserveMethod: false))
             .WithTags($"{module.Name} (inventory)")
             .WithName($"Run_{module.PrgName}")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     $"{module.PrgName}: migrated, translated and equivalence-proven",
                     $"{module.PrgName} is one of the {module.Name} modules. Its FoxPro source was "
@@ -162,7 +162,7 @@ public static class ModuleEndpoints
             .WithTags($"{module.Name} (inventory)")
             .WithName($"Run_{module.PrgName}")
             .ProducesProblem(StatusCodes.Status501NotImplemented, "application/problem+json")
-            .WithOpenApi(op => op
+            .Document(op => op
                 .Describe(
                     $"{module.PrgName}: awaiting source, not implemented",
                     $"{module.PrgName} is one of the {module.Name} modules named in the RFQ's "
