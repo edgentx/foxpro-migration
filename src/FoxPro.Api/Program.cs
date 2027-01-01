@@ -90,8 +90,8 @@ builder.Services.AddSwaggerGen(c =>
             + "**Architecture.** Hexagonal: a pure domain holding the translated logic, ports "
             + "describing what it needs, and SQL adapters as the only thing that touches a database. "
             + "This demonstration reads SQLite. The same adapters can be pointed at SQL Server by "
-            + "configuration; that path has a schema and an integration test and has not yet been "
-            + "run against a live SQL Server. It is not in production use anywhere.\n\n"
+            + "configuration. That path is tested in CI against a SQL Server 2022 container and is not in "
+            + "production use anywhere.\n\n"
             + "Every operation below carries worked examples captured from real calls against the "
             + "Commonwealth's own extract. Press Try it out; the parameters are already filled in.",
         Contact = new OpenApiContact { Name = "Edgent LLC" },
