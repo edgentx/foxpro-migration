@@ -253,6 +253,11 @@ Two rules keep that claim precise:
 
 207 operations in total, 199 of them one per inventory module.
 
+A filter value that cannot be used (an unknown `status`, a `date` that is not a
+calendar date, a `level` outside 1 to 4, a `limit` outside its range) answers 400
+and names the parameter. A well-formed value that matches nothing answers 200
+with no rows.
+
 Errors are RFC 7807 `application/problem+json`, always, with the request's
 correlation id in an extension member. Every request is stamped with
 `X-Correlation-Id` (an inbound one is honored, length-capped and sanitized

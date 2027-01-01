@@ -25,9 +25,18 @@ public static class Qr86_26Endpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet("/api/qr86_26/table-a", (
-                string? appgrp, string? date, int? level, int? limit,
+                string? appgrp, string? date, int? level, int? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs) =>
             {
+                if (RequestChecks.Refuse(
+                        ctx,
+                        RequestChecks.IsoDate("date", date),
+                        RequestChecks.Range("level", level, 1, 4),
+                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
                 IEnumerable<Qr86_26aRow> rows = result.TableA;
 
@@ -47,7 +56,7 @@ public static class Qr86_26Endpoints
                 }
 
                 var all = rows.ToList();
-                var page = all.Take(Bound(limit)).Select(Qr86_26aDto.From).ToList();
+                var page = all.Take(limit ?? DefaultLimit).Select(Qr86_26aDto.From).ToList();
                 return Results.Ok(new TableResponse<Qr86_26aDto>(
                     "qr86_26a", page.Count, all.Count, page, result.Diagnostics));
             })
@@ -76,9 +85,18 @@ public static class Qr86_26Endpoints
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
 
         app.MapGet("/api/qr86_26/table-b", (
-                string? appgrp, int? level, string? no_budget, int? limit,
+                string? appgrp, int? level, string? no_budget, int? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs) =>
             {
+                if (RequestChecks.Refuse(
+                        ctx,
+                        RequestChecks.Range("level", level, 1, 4),
+                        RequestChecks.OneOf("no_budget", no_budget, "X"),
+                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
                 IEnumerable<Qr86_26bRow> rows = result.TableB;
 
@@ -94,11 +112,11 @@ public static class Qr86_26Endpoints
 
                 if (!string.IsNullOrWhiteSpace(no_budget))
                 {
-                    rows = rows.Where(r => string.Equals(r.NoBudget, no_budget, StringComparison.OrdinalIgnoreCase));
+                    rows = rows.Where(r => string.Equals(r.NoBudget, no_budget.Trim(), StringComparison.OrdinalIgnoreCase));
                 }
 
                 var all = rows.ToList();
-                var page = all.Take(Bound(limit)).Select(Qr86_26bDto.From).ToList();
+                var page = all.Take(limit ?? DefaultLimit).Select(Qr86_26bDto.From).ToList();
                 return Results.Ok(new TableResponse<Qr86_26bDto>(
                     "qr86_26b", page.Count, all.Count, page, result.Diagnostics));
             })
@@ -143,9 +161,17 @@ public static class Qr86_26Endpoints
                 .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics."));
 
         app.MapGet("/api/qr86_26/cap-movement", (
-                string? appgrp, string? date, int? limit,
+                string? appgrp, string? date, int? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs) =>
             {
+                if (RequestChecks.Refuse(
+                        ctx,
+                        RequestChecks.IsoDate("date", date),
+                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
                 var rows = result.TableA
                     .Where(r => r.Mpc.Length == 0 && r.Dept.Length == 0 && r.ActNum.Length == 0)
@@ -154,7 +180,7 @@ public static class Qr86_26Endpoints
                     .Where(r => string.IsNullOrWhiteSpace(date) || r.Accept == date)
                     .OrderBy(r => r.Accept, StringComparer.Ordinal)
                     .ThenBy(r => r.AppGrp, StringComparer.Ordinal)
-                    .Take(Bound(limit))
+                    .Take(limit ?? DefaultLimit)
                     .Select(r => new CapMovementDto(
                         r.Accept, r.AppGrp.Length == 0 ? null : r.AppGrp,
                         r.Level1, r.Level2, r.Level3, r.Level4))
@@ -209,12 +235,8 @@ public static class Qr86_26Endpoints
             Diagnostics: result.Diagnostics));
     }
 
+    // Every list response is bounded. An unbounded read against a full journal
+    // is a way to take the service down by accident.
     const int DefaultLimit = 500;
     const int MaxLimit = 5000;
-
-    /// <summary>
-    /// Bound every list response. An unbounded read against the Commonwealth's
-    /// full journal is a way to take the service down by accident.
-    /// </summary>
-    static int Bound(int? limit) => limit is null ? DefaultLimit : Math.Clamp(limit.Value, 1, MaxLimit);
 }

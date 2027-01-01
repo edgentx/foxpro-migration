@@ -38,8 +38,13 @@ public static class ModuleEndpoints
 
     static void MapInventory(WebApplication app)
     {
-        app.MapGet("/api/modules", (string? status, string? name, string? q, IModuleInventory inv) =>
+        app.MapGet("/api/modules", (string? status, string? name, string? q, HttpContext ctx, IModuleInventory inv) =>
             {
+                if (RequestChecks.Refuse(ctx, RequestChecks.OneOf("status", status, "migrated", "awaiting-source")) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 IEnumerable<ModuleDescriptor> modules = inv.All();
 
                 if (!string.IsNullOrWhiteSpace(status))

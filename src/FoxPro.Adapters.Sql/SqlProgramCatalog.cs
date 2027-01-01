@@ -5,7 +5,8 @@ namespace FoxPro.Adapters.Sql;
 /// <summary>The QRCAP1 read side: filterable, always bounded.</summary>
 public sealed class SqlProgramCatalog : SqlSource, IProgramCatalog
 {
-    const int MaxLimit = 200;
+    /// <summary>The most rows one search returns.</summary>
+    public const int MaxLimit = 200;
 
     const string Columns = "program, progname, mpc, mpc_name, budget, exptot, enctot";
 

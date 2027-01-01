@@ -191,8 +191,13 @@ app.MapGet("/api/health", (IJournalLineSource journal, IModuleInventory inv) =>
             + "configured and how much of the inventory is migrated.")
         .Response("200", "health.200", "The service is up and the adapters can read."));
 
-app.MapGet("/api/qrcap1/programs", (string? q, int? limit, IProgramCatalog catalog) =>
+app.MapGet("/api/qrcap1/programs", (string? q, int? limit, HttpContext ctx, IProgramCatalog catalog) =>
     {
+        if (RequestChecks.Refuse(ctx, RequestChecks.Range("limit", limit, 1, SqlProgramCatalog.MaxLimit)) is { } refusal)
+        {
+            return refusal;
+        }
+
         var rows = catalog.Search(q, limit ?? 25)
             .Select(r => new ProgramSummaryDto(
                 r.Program, r.ProgName, r.Mpc, r.MpcName, r.Budget, r.ExpTot, r.EncTot, r.Unexpended))
