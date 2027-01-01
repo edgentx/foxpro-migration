@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "captured_at": "2027-01-01T16:36:18+00:00",
+  "captured_at": "2027-01-01T16:38:33+00:00",
   "normalized_fields": {
    "correlation_id": "00000000-0000-0000-0000-000000000000",
    "duration_ms": 0,
@@ -73,7 +73,7 @@
   "instance": "/api/qr86_26/table-a",
   "status": 400,
   "title": "Invalid request",
-  "type": "https://foxpro-demo.vforce360.ai/problems/invalid-request"
+  "type": "tag:edgentllc.com,2026:foxpro-migration/problems/invalid-request"
  },
  "problem.404": {
   "correlation_id": "00000000-0000-0000-0000-000000000000",
@@ -81,7 +81,7 @@
   "instance": "/api/modules/NOT_A_MODULE",
   "status": 404,
   "title": "No such module",
-  "type": "https://foxpro-demo.vforce360.ai/problems/module-not-found"
+  "type": "tag:edgentllc.com,2026:foxpro-migration/problems/module-not-found"
  },
  "problem.501": {
   "correlation_id": "00000000-0000-0000-0000-000000000000",
@@ -93,7 +93,7 @@
   "required_artifact": "QRCAP2B.PRG",
   "status": 501,
   "title": "Module source not supplied",
-  "type": "https://foxpro-demo.vforce360.ai/problems/source-not-supplied"
+  "type": "tag:edgentllc.com,2026:foxpro-migration/problems/source-not-supplied"
  },
  "qr86_26.cap-movement.200": {
   "count": 3,

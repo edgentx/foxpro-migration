@@ -37,9 +37,7 @@ spec:
               value: {{ .Values.database.path | quote }}
             {{- end }}
             {{- if .Values.database.connectionStringSecret }}
-            # The connection string only ever arrives from a Secret. A literal
-            # in this chart would be a credential in git, which is the one thing
-            # this repository must never contain.
+            # Only ever from a Secret, so no credential is written in a values file.
             - name: Database__ConnectionString
               valueFrom:
                 secretKeyRef:

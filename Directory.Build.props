@@ -1,8 +1,7 @@
 <Project>
   <!--
-    One place for the settings every project shares. Warnings are errors on
-    purpose: this codebase is evidence in a procurement, and a build that is
-    green while emitting nullable warnings is not evidence of anything.
+    One place for the settings every project shares. Warnings are errors, so a
+    green build means a clean one.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

@@ -1,7 +1,5 @@
-# Multi-stage so the runner host never needs a .NET SDK: the build happens in
-# this image, and the deploy runner only needs docker. That is deliberate — the
-# ARC runners are ephemeral and installing toolchains on cluster hosts is how
-# build environments drift away from CI.
+# Multi-stage, so building needs only Docker: the SDK, the tests and the publish
+# all run in the first image, and the second holds the result.
 #
 # Both base images are pinned by digest. To move them, resolve the digest of the
 # current 10.0 tag and change the tag and the digest together.
@@ -31,8 +29,8 @@ RUN dotnet restore FoxPro.sln
 
 COPY . .
 
-# The equivalence test runs inside the image build. An image that cannot prove
-# it agrees with the original FoxPro module has no business being pushed.
+# The equivalence test runs inside the image build, so an image whose translation
+# disagrees with the oracle is never produced.
 RUN dotnet test tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj -c Release --nologo
 
 RUN dotnet publish src/FoxPro.Api/FoxPro.Api.csproj -c Release -o /app/publish \
@@ -42,9 +40,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9a
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# The migrated extract of the Commonwealth's two attached DBF tables. In
-# production this is replaced by a SQL Server connection string and the file
-# goes away; see Database:Provider in the chart values.
+# The migrated extract of the Commonwealth's two supplied tables. It is read only
+# when Database:Provider is sqlite, which is the default.
 COPY data/ma.db /app/ma.db
 
 ENV DB_PATH=/app/ma.db \

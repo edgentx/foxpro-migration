@@ -9,13 +9,14 @@ namespace FoxPro.Api.Infrastructure;
 /// <remarks>
 /// One shape for all errors, always <c>application/problem+json</c>, always
 /// carrying the request's correlation id in an extension member so a caller can
-/// quote it and we can find the matching log line. The <c>type</c> URIs are
-/// stable identifiers a client can branch on; the <c>detail</c> is for a human
+/// quote it and the matching log line can be found. The <c>type</c> URIs are
+/// stable identifiers a client can branch on. They are tag URIs (RFC 4151), which
+/// name a thing and are not meant to be opened. The <c>detail</c> is for a human
 /// and is the only part that should ever change wording.
 /// </remarks>
 public static class Problems
 {
-    const string TypeBase = "https://foxpro-demo.vforce360.ai/problems/";
+    const string TypeBase = "tag:edgentllc.com,2026:foxpro-migration/problems/";
 
     /// <summary>The module is in the inventory but its FoxPro source was never supplied.</summary>
     public static IResult SourceNotSupplied(HttpContext ctx, ModuleDescriptor module)
