@@ -12,7 +12,7 @@ Fidelity notes, all of them deliberate and all of them documented in the README:
 1. `seek()` in VFP finds the FIRST record matching an index key, and
    `append blank` creates a new physical record even when the key already
    exists. So the tables here are a record LIST plus a first-occurrence index,
-   not a dict. Modelling them as a dict would silently collapse duplicate-key
+   not a dict. Modeling them as a dict would silently collapse duplicate-key
    appends and change the row count of the delivered table.
 
 2. VFP's `=` on character expressions under SET EXACT OFF is a prefix match, and
@@ -215,12 +215,10 @@ def run(db_path):
     # of every record sharing its (appgrp, mpc, dept, actnum) whose accept is on
     # or after its own, itself included. level1..4 are not touched by the
     # replace, so there is no feedback and the pass is order independent.
-    by_group = {}
     for r in a.records:
-        by_group.setdefault((r["appgrp"], r["mpc"], r["dept"], r["actnum"]), []).append(r)
-    for r in a.records:
-        for s in by_group[(r["appgrp"], r["mpc"], r["dept"], r["actnum"])]:
-            if s["accept"] >= r["accept"]:
+        for s in a.records:
+            if (s["actnum"] == r["actnum"] and s["dept"] == r["dept"] and s["mpc"] == r["mpc"]
+                    and s["appgrp"] == r["appgrp"] and s["accept"] >= r["accept"]):
                 s["ytd_lvl1"] += r["level1"]
                 s["ytd_lvl2"] += r["level2"]
                 s["ytd_lvl3"] += r["level3"]

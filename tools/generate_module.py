@@ -1,7 +1,7 @@
 """Scaffold the files a newly supplied FoxPro module needs, in the house layout.
 
 When A&F supplies a .prg, the work has a fixed shape, and this generator lays
-that shape out so the engineer's whole job is the part that requires judgement:
+that shape out so the engineer's whole job is the part that requires judgment:
 reading the FoxPro and writing the translation and the oracle.
 
 It creates, for module <PRG>:
@@ -15,13 +15,13 @@ It creates, for module <PRG>:
     tests/FoxPro.Domain.Tests/<Prg>Tests.cs         equivalence + unit tests
 
 Nothing generated here computes anything. Every file is deliberately a stub
-that fails loudly until a human fills it in, because a generator that emitted
-plausible rollup code would be manufacturing exactly the thing this project
-refuses to manufacture: behavior for a module nobody has read.
+that fails until someone fills it in, because generated rollup code would be
+invented behavior for a module nobody has read.
 
 Once the module is implemented, add its name to CsvModuleInventory.WithSource
 and its endpoint moves from 501 to live on the next build.
 
+    python3 tools/generate_module.py --list
     python3 tools/generate_module.py --module QRCAP2B
     python3 tools/generate_module.py --module QRCAP2B --force
 """
@@ -29,6 +29,7 @@ and its endpoint moves from 501 to live on the next build.
 import argparse
 import csv
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -54,7 +55,7 @@ public sealed class {pascal}Row
     // TODO({prg}): one property per column of the PRG's CREATE TABLE.
 }}
 
-/// <summary>The module's output, plus anything the run could not honestly do.</summary>
+/// <summary>The module's output, plus the steps of the PRG that could not run.</summary>
 public sealed record {pascal}Result(
     IReadOnlyList<{pascal}Row> Rows,
     IReadOnlyList<string> Diagnostics);
@@ -72,7 +73,7 @@ DOMAIN_MODULE = '''namespace FoxPro.Domain.{ns};
 /// this, and lining up beats being clever.
 ///
 /// See Qr86_26Module for the worked example, and FoxPro.Domain.Vfp (VfpTable,
-/// VfpValue) for the FoxPro semantics already modelled: SEEK on first match,
+/// VfpValue) for the FoxPro semantics already modeled: SEEK on first match,
 /// APPEND BLANK always growing, LEFT, n(14,2) quantization.
 /// </remarks>
 public static class {pascal}Module
@@ -137,7 +138,7 @@ not make it idiomatic. The engineered translation lives in
 src/FoxPro.Domain/{ns}; this is the independent thing it has to agree with.
 
 See tools/vfp_oracle.py for the worked example, including how VFP's SEEK,
-APPEND BLANK, LOCATE FOR and n(14,2) storage are modelled.
+APPEND BLANK, LOCATE FOR and n(14,2) storage are modeled.
 
 Emit the golden with:
     python3 tools/oracles/{lower}_oracle.py --db data/ma.db \\
@@ -213,16 +214,29 @@ def inventory():
         return {row["prgname"].upper(): row["name"] for row in csv.DictReader(f)}
 
 
+def migrated():
+    """The modules the API reports as migrated, read from the one place that says so."""
+    source = (ROOT / "src" / "FoxPro.Adapters.Sql" / "CsvModuleInventory.cs").read_text()
+    declared = re.search(r"WithSource = new\(.*?\) \{(.*?)\};", source, re.DOTALL)
+    if declared is None:
+        raise SystemExit("CsvModuleInventory.cs no longer declares WithSource the way this tool reads it")
+    return {name.upper() for name in re.findall(r'"([^"]+)"', declared.group(1))}
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--module", required=True, help="a program name from data/module-inventory.csv, e.g. QRCAP2B")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--module", help="a program name from data/module-inventory.csv, e.g. QRCAP2B")
     ap.add_argument("--force", action="store_true", help="overwrite files that already exist")
-    ap.add_argument("--list", action="store_true", help="list every module still awaiting source and exit")
+    what.add_argument("--list", action="store_true", help="list every module still awaiting source and exit")
     args = ap.parse_args()
 
     inv = inventory()
     if args.list:
+        done = migrated()
         for prg, group in sorted(inv.items()):
+            if prg in done:
+                continue
             print(f"{prg:12s} {group}")
         return
 

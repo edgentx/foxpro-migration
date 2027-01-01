@@ -22,9 +22,8 @@ namespace FoxPro.Domain.Qr86_26;
 /// <para>
 /// The level sets are the invariant worth guarding: an account node accumulates
 /// {4}, a department node {3,4}, an MPC node {2,3,4}, an application-group node
-/// {1,2,3,4}. The first translation pass had these inverted and the equivalence
-/// harness caught it before anything shipped, which is the argument for keeping
-/// the harness in CI rather than treating it as a one-time exercise.
+/// {1,2,3,4}. Inverted, they still produce plausible totals, so the unit tests
+/// and the comparison with the oracle both check them.
 /// </para>
 /// </remarks>
 public static class Qr86_26Module

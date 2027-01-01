@@ -1,0 +1,9 @@
+# Placeholders that make the chart render. Replace every one before installing.
+image:
+  repository: registry.example.com/foxpro-migration
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+ingress:
+  host: foxpro.example.com
+  tls:
+    secretName: foxpro-example-tls

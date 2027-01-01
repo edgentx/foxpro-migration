@@ -1,9 +1,8 @@
 apiVersion: v2
 name: foxpro-migration
 description: >-
-  MA A&F FoxPro migration demonstrator: the Commonwealth's Visual FoxPro budget
-  modules republished as C#.NET Web APIs over SQL, hexagonal, with the
-  translated QR86_26 proven against an oracle transcribed from its PRG.
+  FoxPro to C# migration demonstrator: one Massachusetts A&F budget module,
+  QR86_26, as a C# web API over SQL.
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

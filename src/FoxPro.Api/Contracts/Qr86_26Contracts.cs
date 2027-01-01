@@ -9,11 +9,9 @@ namespace FoxPro.Api.Contracts;
 /// <remarks>
 /// The property names are the PRG's CREATE TABLE column names, verbatim and in
 /// declaration order: <c>flag, accept, appgrp, mpc, dept, actnum, level,
-/// ytd_lvl1..4, level1..4</c>. This is not a stylistic choice. The Commonwealth
-/// already has consumers, spreadsheets and eyes trained on that table; an API
-/// that renamed the columns to something tidier would make every one of them
-/// wrong, and would make it impossible to diff this output against the file the
-/// FoxPro job writes today.
+/// ytd_lvl1..4, level1..4</c>. Renaming them to something tidier would break
+/// whatever reads the FoxPro table today and would make this output harder to
+/// compare with the file the FoxPro job writes.
 /// </remarks>
 public sealed record Qr86_26aDto(
     [property: JsonPropertyName("flag")] string Flag,
@@ -73,7 +71,7 @@ public sealed record Qr86_26bDto(
     }
 }
 
-/// <summary>A page of module output, plus whatever the run could not honestly do.</summary>
+/// <summary>A page of module output, plus the steps of the PRG that could not run.</summary>
 public sealed record TableResponse<T>(
     [property: JsonPropertyName("table")] string Table,
     [property: JsonPropertyName("count")] int Count,
@@ -83,8 +81,8 @@ public sealed record TableResponse<T>(
 
 /// <summary>
 /// The cap-movement view: QR86_26A restricted to its level-1 rows, which is the
-/// application-group total per accept date. Kept in the shape it was first
-/// published in, because it is already in use.
+/// application-group total per accept date. Its column names are this
+/// API's own, not the PRG's.
 /// </summary>
 public sealed record CapMovementDto(
     [property: JsonPropertyName("accept_date")] string AcceptDate,

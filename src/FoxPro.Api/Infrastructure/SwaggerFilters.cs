@@ -1,5 +1,5 @@
 using FoxPro.Api.Contracts;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace FoxPro.Api.Infrastructure;
@@ -22,14 +22,14 @@ public sealed class DtoExampleSchemaFilter : ISchemaFilter
         [typeof(HealthDto)] = "schema.health",
     };
 
-    public void Apply(OpenApiSchema schema, SchemaFilterContext context)
+    public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (Keys.TryGetValue(context.Type, out var key))
+        if (schema is OpenApiSchema concrete && Keys.TryGetValue(context.Type, out var key))
         {
-            schema.Example = ApiExamples.Get(key);
+            concrete.Example = ApiExamples.Get(key);
         }
     }
 }

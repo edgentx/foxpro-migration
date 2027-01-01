@@ -18,9 +18,10 @@ namespace FoxPro.Api;
 /// produce different numbers.
 /// </para>
 /// <para>
-/// Output is CSV with the PRG's column headers in the PRG's order, which is what
-/// the FoxPro job's MAKE_CSV step produced. A consumer of today's file can point
-/// at tomorrow's without changing.
+/// Output is CSV with the PRG's column headers in the PRG's order. The FoxPro
+/// job writes its CSV through MAKE_CSV, whose source was not supplied, so
+/// quoting, number format and row order are this program's own and have not been
+/// compared with the file the job writes today.
 /// </para>
 /// </remarks>
 public static class BatchRunner
@@ -53,7 +54,9 @@ public static class BatchRunner
         var journal = scope.ServiceProvider.GetRequiredService<IJournalLineSource>();
         var programs = scope.ServiceProvider.GetRequiredService<ICapitalProgramSource>();
 
-        var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+        var result = Qr86_26Module.Run(
+            await journal.JournalLinesAsync(CancellationToken.None).ConfigureAwait(false),
+            await programs.ProgramLinesAsync(CancellationToken.None).ConfigureAwait(false));
 
         Directory.CreateDirectory(outDir);
         var pathA = Path.Combine(outDir, "qr86_26a.csv");

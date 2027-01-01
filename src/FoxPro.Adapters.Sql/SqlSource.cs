@@ -20,18 +20,15 @@ public enum SqlProvider
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every adapter derives from this and inherits the provider switch, so the
-/// SQL text is written once and both providers execute the same statement. The
-/// only thing that varies is which <see cref="DbConnection"/> is constructed.
-/// That is deliberate: if the two providers were allowed to drift apart, the
-/// demonstration would stop being evidence about the production system.
+/// Every adapter derives from this and inherits the provider switch, so each
+/// query is written once. If the two providers had separate queries they could
+/// drift apart, and a result from one would say nothing about the other.
 /// </para>
 /// <para>
-/// Parameter markers are the reason the SQL is portable here: <c>@name</c> is
-/// accepted by both Microsoft.Data.Sqlite and Microsoft.Data.SqlClient. Row
-/// limiting is not portable, so <see cref="LimitClause"/> is the single
-/// dialect-aware fragment, kept small and visible rather than spread through
-/// the queries.
+/// Three things are not portable and are kept here, small and visible: row
+/// limiting (<see cref="LimitClause"/>), the column that holds record order
+/// (<see cref="RecordNumber"/>), and the catalog query in
+/// <see cref="ColumnExistsAsync"/>.
 /// </para>
 /// </remarks>
 public abstract class SqlSource
@@ -48,15 +45,10 @@ public abstract class SqlSource
     protected SqlProvider Provider { get; }
 
     /// <summary>
-    /// Open a connection for the configured provider.
+    /// Open a connection for the configured provider. The README states what has
+    /// and has not been run against a SQL Server.
     /// </summary>
-    /// <remarks>
-    /// SQL Server support is compiled and exercised by the provider-selection
-    /// tests, but it has NOT been run against a live SQL Server instance: none
-    /// was supplied with the RFQ package. Treat the SQL Server path as reviewed
-    /// and unproven until it is pointed at a real database.
-    /// </remarks>
-    protected DbConnection OpenConnection()
+    protected async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
         DbConnection conn = Provider switch
         {
@@ -65,11 +57,32 @@ public abstract class SqlSource
             _ => throw new NotSupportedException($"unknown SQL provider: {Provider}"),
         };
 
-        conn.Open();
-        return conn;
+        try
+        {
+            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+            return conn;
+        }
+        catch
+        {
+            await conn.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
-    /// <summary>The only dialect-dependent fragment in the adapter layer.</summary>
+    /// <summary>
+    /// The column that says where a record sat in the DBF. FoxPro reads a table
+    /// in record order; SQL promises no order unless it is asked for one.
+    /// SQLite numbers rows itself. The SQL Server schema in db/sqlserver
+    /// declares <c>recno</c> for the purpose.
+    /// </summary>
+    protected string RecordNumber => Provider switch
+    {
+        SqlProvider.Sqlite => "rowid",
+        SqlProvider.SqlServer => "recno",
+        _ => throw new NotSupportedException($"unknown SQL provider: {Provider}"),
+    };
+
+    /// <summary>At most this many rows. SQL Server accepts it only after an ORDER BY.</summary>
     protected string LimitClause(string parameterName) => Provider switch
     {
         SqlProvider.Sqlite => $"LIMIT {parameterName}",
@@ -78,11 +91,12 @@ public abstract class SqlSource
     };
 
     /// <summary>
-    /// A character column as VFP hands it back: a blank field reads as the empty
-    /// string, never null, because the module compares these for emptiness.
+    /// A character column as the module compares it: trailing blanks removed,
+    /// and a blank or missing field as the empty string, never null. Trailing
+    /// blanks are padding in a FoxPro field and in a fixed-width CHAR column.
     /// </summary>
     protected static string Text(object? value) =>
-        value is null || value is DBNull ? string.Empty : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        (Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty).TrimEnd(' ');
 
     protected static decimal Number(object? value) =>
         value is null || value is DBNull ? 0m : Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture);
@@ -108,9 +122,10 @@ public abstract class SqlSource
     };
 
     /// <summary>Does the table carry this column? Used to detect the missing QRCAP1.MDNUM.</summary>
-    protected bool ColumnExists(DbConnection conn, string table, string column)
+    protected async Task<bool> ColumnExistsAsync(
+        DbConnection conn, string table, string column, CancellationToken cancellationToken)
     {
-        using var cmd = conn.CreateCommand();
+        await using var cmd = conn.CreateCommand();
         cmd.CommandText = Provider switch
         {
             // A parameterized catalog query, so the table name never reaches
@@ -123,7 +138,8 @@ public abstract class SqlSource
         };
         AddParameter(cmd, "@t", table);
         AddParameter(cmd, "@c", column);
-        return Convert.ToInt32(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+        var count = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture) > 0;
     }
 
     protected static void AddParameter(DbCommand cmd, string name, object value)

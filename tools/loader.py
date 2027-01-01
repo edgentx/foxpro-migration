@@ -1,11 +1,16 @@
-"""Load the Commonwealth's VFP tables into SQLite: the migration's first step.
+"""Load FoxPro DBF tables into SQLite: the migration's first step.
 
-DBF is a fully documented format; this reader is ~60 lines and handles the
-field types the attached tables use (C, N, D). In the target architecture the
-same load lands in SQL Server via SqlBulkCopy; the shape of the schema is the
-deliverable here, identical either way.
+    python3 tools/loader.py --db ma.db X86_26.DBF QRCAP1.DBF
+
+Each file becomes a table named after it, in lower case, replacing one that is
+already there. DBF is a documented format and this reader handles the field
+types the two supplied tables use (C, N, F, D) and refuses any other.
+
+It loads SQLite only. The SQL Server schema is db/sqlserver/schema.sql; its
+types are stricter than these, because SQLite's NUMERIC keeps cents and a bare
+NUMERIC in SQL Server does not.
 """
-import sqlite3, struct, datetime, pathlib
+import argparse, sqlite3, struct, datetime, pathlib
 
 def read_dbf(path):
     with open(path,'rb') as f:
@@ -28,12 +33,12 @@ def read_dbf(path):
             rec={}; pos=0
             for name,t,ln,dc in fields:
                 raw=r[pos:pos+ln]; pos+=ln
-                v=raw.decode('latin-1').strip() if t=='C' else raw.decode('latin-1').strip()
+                v=raw.decode('latin-1').strip()
                 if t=='N' or t=='F':
                     v=float(v) if v not in ('','.') else None
                     if v is not None and dc==0: v=int(v)
                 elif t=='D':
-                    v=datetime.date(int(v[:4]),int(v[4:6]),int(v[6:8])) if v and v!='        ' else None
+                    v=datetime.date(int(v[:4]),int(v[4:6]),int(v[6:8])).isoformat() if v and v!='        ' else None
                 rec[name.lower()]=v
             recs.append(rec)
         return fields,recs
@@ -41,6 +46,8 @@ def read_dbf(path):
 SQL_TYPE={'C':'TEXT','N':'NUMERIC','F':'NUMERIC','D':'DATE'}
 def migrate(dbf, db, table):
     fields,recs=read_dbf(dbf)
+    unknown=[f'{n} ({t})' for n,t,_,_ in fields if t not in SQL_TYPE]
+    if unknown: raise SystemExit(f'{dbf}: unsupported field type: {", ".join(unknown)}')
     conn=sqlite3.connect(db)
     cols=', '.join(f'"{n.lower()}" {SQL_TYPE[t]}' for n,t,_,_ in fields)
     conn.execute(f'DROP TABLE IF EXISTS "{table}"')
@@ -54,5 +61,9 @@ def migrate(dbf, db, table):
     return recs
 
 if __name__=='__main__':
-    migrate('/tmp/foxpro/x86_26.DBF','ma.db','x86_26')
-    migrate('/tmp/foxpro/qrcap1.DBF','ma.db','qrcap1')
+    ap=argparse.ArgumentParser(description='Load DBF tables into a SQLite database.')
+    ap.add_argument('dbf',nargs='+',type=pathlib.Path,help='a .DBF file; the table takes its name')
+    ap.add_argument('--db',required=True,help='the SQLite file to write')
+    args=ap.parse_args()
+    for path in args.dbf:
+        migrate(path,args.db,path.stem.lower())

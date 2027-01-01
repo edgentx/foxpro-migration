@@ -9,8 +9,8 @@
       is shared, so having both compiled is what makes the swap a configuration
       change rather than a porting exercise.
     -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- The RFQ's inventory spreadsheet, as CSV, embedded so the image carries it. -->

@@ -1,8 +1,9 @@
-# Multi-stage so the runner host never needs a .NET SDK: the build happens in
-# this image, and the deploy runner only needs docker. That is deliberate — the
-# ARC runners are ephemeral and installing toolchains on cluster hosts is how
-# build environments drift away from CI.
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+# Multi-stage, so building needs only Docker: the SDK, the tests and the publish
+# all run in the first image, and the second holds the result.
+#
+# Both base images are pinned by digest. To move them, resolve the digest of the
+# current 10.0 tag and change the tag and the digest together.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 # NOT named VERSION. Docker exposes build args as environment variables to every
 # RUN in the stage, and MSBuild reads environment variables as properties, so an
 # arg called VERSION silently becomes the `Version` property for every project.
@@ -19,6 +20,8 @@ COPY src/FoxPro.Ports/FoxPro.Ports.csproj src/FoxPro.Ports/
 COPY src/FoxPro.Adapters.Sql/FoxPro.Adapters.Sql.csproj src/FoxPro.Adapters.Sql/
 COPY src/FoxPro.Api/FoxPro.Api.csproj src/FoxPro.Api/
 COPY tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj tests/FoxPro.Domain.Tests/
+COPY tests/FoxPro.Api.Tests/FoxPro.Api.Tests.csproj tests/FoxPro.Api.Tests/
+COPY tests/FoxPro.SqlServer.Tests/FoxPro.SqlServer.Tests.csproj tests/FoxPro.SqlServer.Tests/
 # The inventory CSV is an embedded resource of the adapters project, so restore
 # needs it present before the project can even be evaluated.
 COPY data/module-inventory.csv data/
@@ -26,20 +29,19 @@ RUN dotnet restore FoxPro.sln
 
 COPY . .
 
-# The equivalence test runs inside the image build. An image that cannot prove
-# it agrees with the original FoxPro module has no business being pushed.
+# The equivalence test runs inside the image build, so an image whose translation
+# disagrees with the oracle is never produced.
 RUN dotnet test tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj -c Release --nologo
 
 RUN dotnet publish src/FoxPro.Api/FoxPro.Api.csproj -c Release -o /app/publish \
     /p:UseAppHost=false /p:Version=0.1.${BUILD_NUMBER}
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# The migrated extract of the Commonwealth's two attached DBF tables. In
-# production this is replaced by a SQL Server connection string and the file
-# goes away; see Database:Provider in the chart values.
+# The migrated extract of the Commonwealth's two supplied tables. It is read only
+# when Database:Provider is sqlite, which is the default.
 COPY data/ma.db /app/ma.db
 
 ENV DB_PATH=/app/ma.db \

@@ -8,7 +8,7 @@ namespace FoxPro.Api.Contracts;
 /// </summary>
 /// <param name="Status">
 /// <c>migrated</c> means the FoxPro source was supplied, translated, and is
-/// proven against an oracle transcribed from that source. <c>awaiting-source</c>
+/// compared on every build with an oracle transcribed from that source. <c>awaiting-source</c>
 /// means the module is named in the inventory and its source has not been
 /// supplied, so none of its logic exists here. There is no third state and no
 /// partial credit.
@@ -32,7 +32,7 @@ public sealed record ModuleDto(
     }
 }
 
-/// <summary>The inventory, with the counts an evaluator will check first.</summary>
+/// <summary>The inventory, with its totals.</summary>
 public sealed record ModuleInventoryDto(
     [property: JsonPropertyName("total")] int Total,
     [property: JsonPropertyName("migrated")] int Migrated,
@@ -56,7 +56,7 @@ public sealed record ListResponse<T>(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("rows")] IReadOnlyList<T> Rows);
 
-/// <summary>Liveness plus the two numbers that say the adapters can actually read.</summary>
+/// <summary>Readiness, plus the numbers that say the adapters can actually read.</summary>
 public sealed record HealthDto(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("provider")] string Provider,

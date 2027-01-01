@@ -1,42 +1,42 @@
 # Values for the FoxPro migration demonstrator.
 #
-# The defaults here describe the live sandbox deployment, so `helm upgrade
-# --install` with no overrides reproduces what is running rather than replacing
-# it with something plausible. The deploy workflow supplies exactly one value at
-# release time: image.digest.
+# image.repository, one of image.digest and image.tag, and ingress.host have no
+# default, and rendering fails until they are given. values.example.yaml shows
+# the shape.
 
+# The name of every object. A Deployment's selector cannot be changed after it is
+# created, so changing this on an installed release means recreating it.
 fullnameOverride: ""
 
 replicaCount: 1
 
 image:
-  # The in-cluster registry, addressed by LAN IP because pods cannot resolve
-  # `localhost:32000` to the host's registry port.
-  registry: 192.168.0.118:32000
-  repository: edgent/foxpro-migration
-  tag: latest
-  # Set by CI to the digest of the image that build just pushed. When set it
-  # wins over tag, which is the only way to be certain the pod is running the
-  # bits this commit produced.
+  # Registry and repository together, for example
+  # registry.example.com/foxpro-migration. Required.
+  repository: ""
+  # The sha256 digest the registry reported on push. Preferred: a tag can be
+  # moved, and a node that has cached it keeps the old image.
   digest: ""
+  # Used only when digest is empty.
+  tag: ""
   pullPolicy: IfNotPresent
 
 service:
   port: 8080
-  # HEADLESS, and not by preference. This cluster cannot allocate new
-  # ClusterIPs (cockpit#1142: the service CIDR is exhausted), so a Service with
-  # a virtual IP simply fails to create. ingress-nginx resolves the headless
-  # Service to its endpoints and proxies to the pod directly, which is how this
-  # host has been serving since it went up. Do not "fix" this to ClusterIP.
+  # Headless: the ingress controller resolves the Service to the pod and proxies
+  # to it directly, so no virtual IP is needed. Set "" for an ordinary ClusterIP.
+  # Kubernetes does not allow this to change on an existing Service.
   clusterIP: None
 
 ingress:
   enabled: true
   className: nginx
-  host: foxpro-demo.vforce360.ai
+  # The public host name, for example foxpro.example.com. Required when enabled.
+  host: ""
   tls:
     enabled: true
-    secretName: wildcard-vforce360-tls
+    # The Secret that holds the certificate. Required when TLS is enabled.
+    secretName: ""
   annotations: {}
 
 database:
@@ -46,10 +46,9 @@ database:
   # attached, which is baked into the image at /app/ma.db. That is what the
   # demonstration runs on.
   #
-  # sqlserver points the same adapters, sharing the same SQL, at the
-  # Commonwealth's target platform. Switching is this value plus a connection
-  # string from a Secret; no code changes. It has not been run against a live
-  # SQL Server, because none was supplied with the RFQ.
+  # sqlserver points the same adapters at a SQL Server that has the tables in
+  # db/sqlserver/schema.sql, with a connection string from a Secret. The README
+  # states what has been run against a SQL Server.
   provider: sqlite
   path: /app/ma.db
   # Never a literal. When provider is sqlserver, name a Secret holding the
@@ -65,10 +64,12 @@ resources:
     cpu: 500m
     memory: 256Mi
 
-# The probe reads the migrated table through the SQL adapter, so a ready pod is
-# one whose data path works, not merely one whose process started.
+# Readiness reads the migrated table through the SQL adapter, so a ready pod is
+# one whose data path works. Liveness does not touch the database: restarting a
+# pod does not bring a database back.
 probes:
-  path: /api/health
+  readinessPath: /api/health
+  livenessPath: /healthz/live
   initialDelaySeconds: 3
   periodSeconds: 10
 

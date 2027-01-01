@@ -21,7 +21,7 @@ public sealed record JournalLine(
 
 /// <summary>
 /// One QRCAP1 budget line, as the module's no-budget pass consumes it. Only the
-/// three columns the PRG reads are modelled.
+/// three columns the PRG reads are modeled.
 /// </summary>
 /// <param name="MdNum">Null when the source extract carries no MDNUM column.
 /// See <see cref="Qr86_26Result.Diagnostics"/>.</param>
@@ -102,7 +102,7 @@ public sealed class Qr86_26bRow
     public decimal Unexpended { get; set; }
 }
 
-/// <summary>Both output tables plus anything the run could not honestly do.</summary>
+/// <summary>Both output tables plus the steps of the PRG that could not run.</summary>
 /// <param name="Diagnostics">
 /// Steps of the PRG that could not execute against the supplied extract, stated
 /// rather than silently skipped. An empty list means the module ran end to end.

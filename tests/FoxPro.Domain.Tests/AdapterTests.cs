@@ -5,17 +5,17 @@ using Xunit;
 namespace FoxPro.Domain.Tests;
 
 /// <summary>
-/// Adapter tests against the migrated extract, plus the checks that keep the
-/// SQL Server path honest about its own state.
+/// Adapter tests against the migrated extract. The SQL Server path is tested in
+/// FoxPro.SqlServer.Tests, which needs a server.
 /// </summary>
 public sealed class AdapterTests
 {
     static string Conn => $"Data Source={TestData.DatabasePath}";
 
     [Fact]
-    public void Journal_adapter_reads_every_line_and_normalizes_the_accept_date()
+    public async Task Journal_adapter_reads_every_line_and_normalizes_the_accept_date()
     {
-        var lines = new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLines();
+        var lines = await new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLinesAsync(default);
 
         Assert.NotEmpty(lines);
         Assert.All(lines, l => Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", l.Accept));
@@ -27,57 +27,36 @@ public sealed class AdapterTests
     }
 
     [Fact]
-    public void Capital_program_adapter_reports_the_missing_mdnum_column_as_null()
+    public async Task Capital_program_adapter_reports_the_missing_mdnum_column_as_null()
     {
         // QRCAP1 as supplied has APPRGRP and MPC but no MDNUM. The adapter must
         // detect that rather than throwing or inventing a value.
-        var lines = new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLines();
+        var lines = await new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLinesAsync(default);
 
         Assert.NotEmpty(lines);
         Assert.All(lines, l => Assert.Null(l.MdNum));
     }
 
     [Fact]
-    public void Program_catalog_bounds_the_result_set()
+    public async Task Program_catalog_bounds_the_result_set()
     {
         var catalog = new SqlProgramCatalog(Conn, SqlProvider.Sqlite);
 
-        Assert.Equal(5, catalog.Search(null, 5).Count);
+        Assert.Equal(5, (await catalog.SearchAsync(null, 5, default)).Count);
 
         // Above the ceiling the adapter clamps rather than obeying.
-        Assert.True(catalog.Search(null, 100_000).Count <= 200);
+        Assert.True((await catalog.SearchAsync(null, 100_000, default)).Count <= 200);
     }
 
     [Fact]
-    public void Program_catalog_filters_and_derives_the_unexpended_balance()
+    public async Task Program_catalog_filters_and_derives_the_unexpended_balance()
     {
-        var rows = new SqlProgramCatalog(Conn, SqlProvider.Sqlite).Search("park", 5);
+        var rows = await new SqlProgramCatalog(Conn, SqlProvider.Sqlite).SearchAsync("park", 5, default);
 
         Assert.NotEmpty(rows);
         Assert.All(rows, r => Assert.Equal(
             Math.Round((r.Budget ?? 0m) - (r.ExpTot ?? 0m) - (r.EncTot ?? 0m), 2, MidpointRounding.AwayFromZero),
             r.Unexpended));
-    }
-
-    /// <summary>
-    /// The SQL Server adapter is compiled and constructible from the same code
-    /// path as the SQLite one. It has NOT been run against a live SQL Server:
-    /// none was supplied with the RFQ. This test pins the thing that is
-    /// actually true, which is that the provider switch selects it and the
-    /// shared SQL compiles for it, and it deliberately does not claim more.
-    /// </summary>
-    [Fact]
-    public void SqlServer_provider_is_selectable_through_the_same_adapters()
-    {
-        const string SqlServerConn = "Server=tcp:example,1433;Database=maafin;Encrypt=True;";
-
-        var journal = new SqlJournalLineSource(SqlServerConn, SqlProvider.SqlServer);
-        var programs = new SqlCapitalProgramSource(SqlServerConn, SqlProvider.SqlServer);
-        var catalog = new SqlProgramCatalog(SqlServerConn, SqlProvider.SqlServer);
-
-        Assert.NotNull(journal);
-        Assert.NotNull(programs);
-        Assert.NotNull(catalog);
     }
 
     [Fact]

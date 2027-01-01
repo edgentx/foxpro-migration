@@ -1,5 +1,7 @@
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace FoxPro.Api.Infrastructure;
 
@@ -7,7 +9,7 @@ namespace FoxPro.Api.Infrastructure;
 /// The Swagger annotations every endpoint in this API is expected to carry.
 /// </summary>
 /// <remarks>
-/// The rule the endpoints below follow: an evaluator must be able to open
+/// The rule the endpoints below follow: a reader must be able to open
 /// /swagger, press Try-it-out on any operation, and get a working call without
 /// having read a single line of documentation first. That means every parameter
 /// arrives prefilled with a value that exists in the Commonwealth's data, and
@@ -15,43 +17,37 @@ namespace FoxPro.Api.Infrastructure;
 /// </remarks>
 public static class OpenApiConventions
 {
+    /// <summary>Attach documentation to an endpoint. <see cref="EndpointDocumentationFilter"/> applies it.</summary>
+    public static TBuilder Document<TBuilder>(this TBuilder builder, Action<OpenApiOperation> describe)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(new EndpointDocumentation(describe));
+
     /// <summary>Prefill a query or path parameter with a value drawn from the attached data.</summary>
-    public static OpenApiOperation Example(this OpenApiOperation op, string parameter, string value, string? description = null)
-    {
-        ArgumentNullException.ThrowIfNull(op);
-        var p = op.Parameters?.FirstOrDefault(x =>
-            string.Equals(x.Name, parameter, StringComparison.OrdinalIgnoreCase));
-        if (p is null)
-        {
-            return op;
-        }
-
-        p.Example = new OpenApiString(value);
-        if (description is not null)
-        {
-            p.Description = description;
-        }
-
-        return op;
-    }
+    public static OpenApiOperation Example(this OpenApiOperation op, string parameter, string value, string description) =>
+        Example(op, parameter, JsonValue.Create(value), description);
 
     /// <summary>Prefill a numeric parameter.</summary>
-    public static OpenApiOperation Example(this OpenApiOperation op, string parameter, int value, string? description = null)
+    public static OpenApiOperation Example(this OpenApiOperation op, string parameter, int value, string description) =>
+        Example(op, parameter, JsonValue.Create(value), description);
+
+    static OpenApiOperation Example(OpenApiOperation op, string parameter, JsonNode value, string description)
     {
         ArgumentNullException.ThrowIfNull(op);
-        var p = op.Parameters?.FirstOrDefault(x =>
-            string.Equals(x.Name, parameter, StringComparison.OrdinalIgnoreCase));
-        if (p is null)
+
+        // A name that matches nothing is a mistake in this repository, not in a
+        // request, so it stops the document instead of losing the example.
+        var p = op.Parameters?.OfType<OpenApiParameter>().SingleOrDefault(x =>
+            string.Equals(x.Name, parameter, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"{op.OperationId} has no parameter named {parameter}");
+
+        p.Example = value;
+        if (value.GetValueKind() == JsonValueKind.Number)
         {
-            return op;
+            // The handler takes the text and checks it itself. To a client it is a number.
+            p.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
         }
 
-        p.Example = new OpenApiInteger(value);
-        if (description is not null)
-        {
-            p.Description = description;
-        }
-
+        p.Description = description;
         return op;
     }
 
@@ -65,7 +61,8 @@ public static class OpenApiConventions
         ArgumentNullException.ThrowIfNull(op);
 
         var example = ApiExamples.Get(exampleKey);
-        if (!op.Responses.TryGetValue(statusCode, out var response))
+        op.Responses ??= [];
+        if (!op.Responses.TryGetValue(statusCode, out var known) || known is not OpenApiResponse response)
         {
             response = new OpenApiResponse();
             op.Responses[statusCode] = response;
@@ -78,6 +75,7 @@ public static class OpenApiConventions
             return op;
         }
 
+        response.Content ??= new Dictionary<string, OpenApiMediaType>(StringComparer.Ordinal);
         if (!response.Content.TryGetValue(mediaType, out var content))
         {
             content = new OpenApiMediaType();
@@ -88,34 +86,7 @@ public static class OpenApiConventions
         return op;
     }
 
-    /// <summary>
-    /// Replace the inferred 200 with the 302 this operation actually returns.
-    /// A documented status the endpoint cannot produce is worse than an
-    /// undocumented one: it sends a client generator down a path that never runs.
-    /// </summary>
-    public static OpenApiOperation RedirectsTo(this OpenApiOperation op, string location)
-    {
-        ArgumentNullException.ThrowIfNull(op);
-
-        op.Responses.Clear();
-        op.Responses["302"] = new OpenApiResponse
-        {
-            Description = $"Redirects to {location}, where this module is published.",
-            Headers =
-            {
-                ["Location"] = new OpenApiHeader
-                {
-                    Description = "The module's own endpoint.",
-                    Schema = new OpenApiSchema { Type = "string" },
-                    Example = new OpenApiString(location),
-                },
-            },
-        };
-
-        return op;
-    }
-
-    /// <summary>Summary plus the long-form description an evaluator reads on the page.</summary>
+    /// <summary>Summary plus the long-form description a reader sees on the page.</summary>
     public static OpenApiOperation Describe(this OpenApiOperation op, string summary, string description)
     {
         ArgumentNullException.ThrowIfNull(op);
@@ -163,5 +134,23 @@ public static class OpenApiConventions
         }
 
         return op;
+    }
+}
+
+/// <summary>The documentation an endpoint carries as metadata.</summary>
+public sealed record EndpointDocumentation(Action<OpenApiOperation> Describe);
+
+/// <summary>Applies each endpoint's own documentation to the operation generated for it.</summary>
+public sealed class EndpointDocumentationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(context);
+
+        foreach (var doc in context.ApiDescription.ActionDescriptor.EndpointMetadata.OfType<EndpointDocumentation>())
+        {
+            doc.Describe(operation);
+        }
     }
 }

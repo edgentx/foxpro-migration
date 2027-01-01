@@ -1,6 +1,5 @@
 using System.Reflection;
-using System.Text.Json;
-using Microsoft.OpenApi.Any;
+using System.Text.Json.Nodes;
 
 namespace FoxPro.Api.Infrastructure;
 
@@ -13,7 +12,7 @@ namespace FoxPro.Api.Infrastructure;
 /// Every example in that file was CAPTURED from this API running against the
 /// Commonwealth's own extract, by tools/capture_examples.py. None of it is
 /// hand-typed. That matters more than it sounds: a hand-written example drifts
-/// from the real response the first time a column is added, and an evaluator
+/// from the real response the first time a column is added, and a reader
 /// who clicks Try-it-out and gets something different from the example on the
 /// page learns not to trust the document. Capturing makes the examples a
 /// regression surface instead of decoration.
@@ -28,91 +27,33 @@ public static class ApiExamples
 {
     const string ResourceName = "FoxPro.Api.openapi-examples.json";
 
-    static readonly IReadOnlyDictionary<string, IOpenApiAny> Examples = Load();
+    static readonly IReadOnlyDictionary<string, JsonNode> Examples = Load();
 
     /// <summary>The captured example for a key, or null if none was captured.</summary>
-    public static IOpenApiAny? Get(string key) =>
-        Examples.TryGetValue(key, out var v) ? v : null;
+    public static JsonNode? Get(string key) =>
+        Examples.TryGetValue(key, out var v) ? v.DeepClone() : null;
 
-    /// <summary>How many examples the assembly is carrying. Reported by /api/health.</summary>
+    /// <summary>How many examples the assembly is carrying. Logged at startup.</summary>
     public static int Count => Examples.Count;
 
-    static IReadOnlyDictionary<string, IOpenApiAny> Load()
+    static IReadOnlyDictionary<string, JsonNode> Load()
     {
         var asm = Assembly.GetExecutingAssembly();
         using var stream = asm.GetManifestResourceStream(ResourceName);
         if (stream is null)
         {
-            return new Dictionary<string, IOpenApiAny>(StringComparer.Ordinal);
+            return new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         }
 
-        using var doc = JsonDocument.Parse(stream);
-        var map = new Dictionary<string, IOpenApiAny>(StringComparer.Ordinal);
-        foreach (var prop in doc.RootElement.EnumerateObject())
-        {
-            // The capture tool writes a "_meta" block for provenance; it is not
-            // an example and must not become one.
-            if (prop.Name.StartsWith('_'))
-            {
-                continue;
-            }
+        // JsonNode keeps each number as it was written, so money is never
+        // rendered through a double.
+        var root = JsonNode.Parse(stream)?.AsObject()
+            ?? throw new InvalidOperationException($"{ResourceName} is not a JSON object");
 
-            map[prop.Name] = ToOpenApi(prop.Value);
-        }
-
-        return map;
-    }
-
-    /// <summary>
-    /// JSON to the OpenAPI any-model. Written out rather than taken from a
-    /// helper so the numeric handling is explicit: money in these responses is
-    /// decimal, and rendering it through a double would put 26000.000000000004
-    /// on the page for a value the module computed exactly.
-    /// </summary>
-    static IOpenApiAny ToOpenApi(JsonElement e)
-    {
-        switch (e.ValueKind)
-        {
-            case JsonValueKind.Object:
-                var o = new OpenApiObject();
-                foreach (var p in e.EnumerateObject())
-                {
-                    o[p.Name] = ToOpenApi(p.Value);
-                }
-
-                return o;
-
-            case JsonValueKind.Array:
-                var a = new OpenApiArray();
-                foreach (var item in e.EnumerateArray())
-                {
-                    a.Add(ToOpenApi(item));
-                }
-
-                return a;
-
-            case JsonValueKind.String:
-                return new OpenApiString(e.GetString());
-
-            case JsonValueKind.Number:
-                if (e.TryGetInt32(out var i))
-                {
-                    return new OpenApiInteger(i);
-                }
-
-                if (e.TryGetInt64(out var l))
-                {
-                    return new OpenApiLong(l);
-                }
-
-                return new OpenApiDouble(e.GetDouble());
-
-            case JsonValueKind.True:
-            case JsonValueKind.False:
-                return new OpenApiBoolean(e.GetBoolean());
-
-            default:
-                return new OpenApiNull();
-        }
+        // The capture tool writes a "_meta" block for provenance; it is not an
+        // example and must not become one.
+        return root
+            .Where(p => !p.Key.StartsWith('_') && p.Value is not null)
+            .ToDictionary(p => p.Key, p => p.Value!.DeepClone(), StringComparer.Ordinal);
     }
 }

@@ -8,8 +8,8 @@ namespace FoxPro.Domain.Tests;
 /// Unit tests over the translated module, on hand-built inputs.
 /// </summary>
 /// <remarks>
-/// The equivalence test proves the module agrees with the original on the
-/// Commonwealth's data. These prove the individual rules, one at a time, on
+/// The equivalence test shows the module agrees with the oracle on the
+/// Commonwealth's data. These check the individual rules, one at a time, on
 /// inputs chosen to exercise a rule in isolation. Both are needed: equivalence
 /// tells you the whole thing is right today, and these tell you which rule
 /// broke when it stops being right.
@@ -42,7 +42,7 @@ public sealed class Qr86_26ModuleTests
     }
 
     [Theory]
-    // The invariant the first translation pass got backwards: which level
+    // The invariant that is easiest to get backwards: which level
     // columns each hierarchy node accumulates.
     [InlineData(1, 1, 0, 0, 0)]
     [InlineData(2, 0, 1, 0, 0)]
