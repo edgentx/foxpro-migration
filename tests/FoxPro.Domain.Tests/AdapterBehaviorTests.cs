@@ -105,6 +105,48 @@ public sealed class AdapterBehaviorTests : IDisposable
     }
 
     /// <summary>
+    /// SQLite keeps a -wal file beside a database in WAL mode while any
+    /// connection is open and deletes it when the last one closes, so a file
+    /// left behind is a connection nobody closed.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Every_adapter_closes_its_connection_whether_or_not_its_query_succeeds(bool tablesExist)
+    {
+        Execute("PRAGMA journal_mode = WAL; CREATE TABLE other (x);");
+        if (tablesExist)
+        {
+            Execute("""
+                CREATE TABLE x86_26 (lineamt NUMERIC, incdec NUMERIC, mdnum TEXT, actnum TEXT, level0 NUMERIC, app_grp TEXT, mpc TEXT, accept DATE);
+                CREATE TABLE qrcap1 (program TEXT, progname TEXT, apprgrp TEXT, mpc TEXT, mpc_name TEXT, budget NUMERIC, exptot NUMERIC, enctot NUMERIC);
+                """);
+        }
+
+        using (var open = new SqliteConnection(Conn))
+        {
+            open.Open();
+            using var cmd = open.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM other";
+            cmd.ExecuteScalar();
+            Assert.True(File.Exists(_path + "-wal"), "an open connection should be visible to this test");
+        }
+
+        foreach (var (adapter, read) in new (string, Func<Task>)[]
+        {
+            ("journal", () => new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLinesAsync(default)),
+            ("budget", () => new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLinesAsync(default)),
+            ("catalog", () => new SqlProgramCatalog(Conn, SqlProvider.Sqlite).SearchAsync("a", 5, default)),
+        })
+        {
+            var error = await Record.ExceptionAsync(read);
+
+            Assert.Equal(tablesExist, error is null);
+            Assert.False(File.Exists(_path + "-wal"), $"the {adapter} adapter left its connection open");
+        }
+    }
+
+    /// <summary>
     /// SqlClient refuses to open any connection when the runtime is in
     /// globalization invariant mode. With nothing listening on the port, the
     /// failure must be the network's and not that refusal.

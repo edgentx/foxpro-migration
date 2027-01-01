@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using FoxPro.TestSupport;
 using Xunit;
@@ -95,9 +96,13 @@ public sealed class ModuleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     }
 
     /// <summary>The batch entry point writes the same rows, in the PRG's column order.</summary>
-    [Fact]
-    public async Task The_batch_run_writes_the_golden_rows_as_csv()
+    [Theory]
+    [InlineData("")]
+    [InlineData("de-DE")]
+    public async Task The_batch_run_writes_the_golden_rows_as_csv_whatever_the_culture(string culture)
     {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
         var folder = Directory.CreateTempSubdirectory("qr86_26-");
         try
         {
@@ -109,6 +114,7 @@ public sealed class ModuleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         }
         finally
         {
+            CultureInfo.CurrentCulture = before;
             folder.Delete(recursive: true);
         }
     }
