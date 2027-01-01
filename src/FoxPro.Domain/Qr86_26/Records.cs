@@ -21,7 +21,7 @@ public sealed record JournalLine(
 
 /// <summary>
 /// One QRCAP1 budget line, as the module's no-budget pass consumes it. Only the
-/// three columns the PRG reads are modelled.
+/// three columns the PRG reads are modeled.
 /// </summary>
 /// <param name="MdNum">Null when the source extract carries no MDNUM column.
 /// See <see cref="Qr86_26Result.Diagnostics"/>.</param>

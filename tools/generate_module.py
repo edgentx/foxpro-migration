@@ -1,7 +1,7 @@
 """Scaffold the files a newly supplied FoxPro module needs, in the house layout.
 
 When A&F supplies a .prg, the work has a fixed shape, and this generator lays
-that shape out so the engineer's whole job is the part that requires judgement:
+that shape out so the engineer's whole job is the part that requires judgment:
 reading the FoxPro and writing the translation and the oracle.
 
 It creates, for module <PRG>:
@@ -15,9 +15,8 @@ It creates, for module <PRG>:
     tests/FoxPro.Domain.Tests/<Prg>Tests.cs         equivalence + unit tests
 
 Nothing generated here computes anything. Every file is deliberately a stub
-that fails loudly until a human fills it in, because a generator that emitted
-plausible rollup code would be manufacturing exactly the thing this project
-refuses to manufacture: behavior for a module nobody has read.
+that fails until someone fills it in, because generated rollup code would be
+invented behavior for a module nobody has read.
 
 Once the module is implemented, add its name to CsvModuleInventory.WithSource
 and its endpoint moves from 501 to live on the next build.
@@ -74,7 +73,7 @@ DOMAIN_MODULE = '''namespace FoxPro.Domain.{ns};
 /// this, and lining up beats being clever.
 ///
 /// See Qr86_26Module for the worked example, and FoxPro.Domain.Vfp (VfpTable,
-/// VfpValue) for the FoxPro semantics already modelled: SEEK on first match,
+/// VfpValue) for the FoxPro semantics already modeled: SEEK on first match,
 /// APPEND BLANK always growing, LEFT, n(14,2) quantization.
 /// </remarks>
 public static class {pascal}Module
@@ -139,7 +138,7 @@ not make it idiomatic. The engineered translation lives in
 src/FoxPro.Domain/{ns}; this is the independent thing it has to agree with.
 
 See tools/vfp_oracle.py for the worked example, including how VFP's SEEK,
-APPEND BLANK, LOCATE FOR and n(14,2) storage are modelled.
+APPEND BLANK, LOCATE FOR and n(14,2) storage are modeled.
 
 Emit the golden with:
     python3 tools/oracles/{lower}_oracle.py --db data/ma.db \\

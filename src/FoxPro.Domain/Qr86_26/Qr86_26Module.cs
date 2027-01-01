@@ -22,8 +22,8 @@ namespace FoxPro.Domain.Qr86_26;
 /// <para>
 /// The level sets are the invariant worth guarding: an account node accumulates
 /// {4}, a department node {3,4}, an MPC node {2,3,4}, an application-group node
-/// {1,2,3,4}. Inverted, they still produce plausible totals, and only the
-/// comparison with the oracle shows the mistake. That is why it runs in CI.
+/// {1,2,3,4}. Inverted, they still produce plausible totals, so the unit tests
+/// and the comparison with the oracle both check them.
 /// </para>
 /// </remarks>
 public static class Qr86_26Module

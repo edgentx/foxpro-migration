@@ -3,8 +3,8 @@
 This repository takes one Visual FoxPro module from the capital budget system of
 the Massachusetts Executive Office for Administration and Finance (A&F) and
 rewrites it as a C# web API over SQL. Edgent LLC built it from the files attached
-to a public A&F solicitation. It is a demonstrator, not a service of the
-Commonwealth.
+to a public A&F solicitation, called the RFQ in the code. It is a demonstrator,
+not a service of the Commonwealth.
 
 **Live:** <https://foxpro-demo.vforce360.ai/swagger>
 
@@ -52,8 +52,8 @@ Four properties of the FoxPro source and the supplied data are worth knowing:
 
 1. **The level sets are the invariant.** An account node accumulates `{4}`, a
    department node `{3,4}`, an MPC node `{2,3,4}`, an application-group node
-   `{1,2,3,4}`. Inverted, they still produce plausible totals, and only the
-   comparison with the oracle shows the mistake. That is why it runs in CI.
+   `{1,2,3,4}`. Inverted, they still produce plausible totals, so the unit tests
+   and the comparison with the oracle both check them.
 
 2. **`ENCUMBER` and `EXPENDED` are declared and never assigned** by this module,
    so they are zero and `UNEXPENDED` equals the row's own level column.

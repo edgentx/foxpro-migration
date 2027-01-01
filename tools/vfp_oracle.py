@@ -12,7 +12,7 @@ Fidelity notes, all of them deliberate and all of them documented in the README:
 1. `seek()` in VFP finds the FIRST record matching an index key, and
    `append blank` creates a new physical record even when the key already
    exists. So the tables here are a record LIST plus a first-occurrence index,
-   not a dict. Modelling them as a dict would silently collapse duplicate-key
+   not a dict. Modeling them as a dict would silently collapse duplicate-key
    appends and change the row count of the delivered table.
 
 2. VFP's `=` on character expressions under SET EXACT OFF is a prefix match, and

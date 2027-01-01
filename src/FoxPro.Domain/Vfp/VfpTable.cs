@@ -8,7 +8,7 @@ namespace FoxPro.Domain.Vfp;
 /// A VFP free table with an index is a list of physical records plus a lookup.
 /// <c>SEEK</c> positions on the FIRST record carrying a key; <c>APPEND BLANK</c>
 /// always adds a physical record, even when the key already exists. Both
-/// matter here. Modelling either table as a dictionary would quietly collapse
+/// matter here. Modeling either table as a dictionary would quietly collapse
 /// duplicate-key appends, and the row count of a delivered table is part of the
 /// contract the Commonwealth is expecting.
 /// </para>
@@ -26,7 +26,7 @@ public sealed class VfpTable<TRow>
 
     public VfpTable(Func<TRow, string> keyOf) => _key = keyOf;
 
-    /// <summary>Physical record order, which is the order the module writes out.</summary>
+    /// <summary>Physical record order, the order this program writes rows in.</summary>
     public IReadOnlyList<TRow> Records => _records;
 
     /// <summary>The record the index positions on for <paramref name="key"/>, or null.</summary>

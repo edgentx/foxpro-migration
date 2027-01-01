@@ -1,6 +1,6 @@
 // Composition root. This file wires adapters into ports, maps HTTP onto the
 // pure domain, and does nothing else. No business rule lives here, which is the
-// whole argument for the architecture: the translated FoxPro logic is testable
+// point of the architecture: the translated FoxPro logic is testable
 // with no database and no server, the SQL adapters are replaceable without the
 // domain noticing, and the published API contract has exactly one definition.
 using System.Text.Json.Serialization;
@@ -16,7 +16,7 @@ using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------------------------------------------------------------- logging --
-// Structured, one JSON object per line, so the cluster's collector can index
+// Structured, one JSON object per line, so a log collector can index
 // fields rather than regex a message. Scopes are on because that is how the
 // correlation id reaches every line of a request.
 builder.Logging.ClearProviders();
@@ -59,9 +59,9 @@ builder.Services.AddProblemDetails(o =>
     };
 });
 
-// The API is published behind ingress-nginx, so the scheme and host the client
+// The API is published behind a reverse proxy, so the scheme and host the client
 // used arrive in forwarded headers. Without this the Swagger document would
-// advertise the pod's internal origin.
+// advertise the server's internal address.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
@@ -135,8 +135,8 @@ app.UseSwagger(c =>
 {
     // The document's server list is rewritten per request to the origin the
     // request arrived on, so Try it out calls the address the reader is
-    // actually browsing rather than the pod's internal one. PathBase is empty
-    // when ingress publishes at the root, which is the deployed arrangement.
+    // actually browsing rather than an internal one. PathBase is empty
+    // when the proxy publishes at the root.
     c.PreSerializeFilters.Add((doc, req) =>
     {
         doc.Servers = new List<OpenApiServer>
@@ -153,7 +153,7 @@ app.UseSwagger(c =>
 app.UseSwaggerUI(o =>
 {
     // Relative, so the UI finds its document under whatever host and path the
-    // ingress publishes.
+    // proxy publishes.
     o.SwaggerEndpoint("v1/swagger.json", "FoxPro module APIs v1");
     o.RoutePrefix = "swagger";
     o.DocumentTitle = "MA A&F FoxPro module APIs";
