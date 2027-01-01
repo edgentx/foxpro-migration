@@ -5,8 +5,8 @@ using Xunit;
 namespace FoxPro.Domain.Tests;
 
 /// <summary>
-/// Adapter tests against the migrated extract, plus the checks that keep the
-/// SQL Server path honest about its own state.
+/// Adapter tests against the migrated extract. The SQL Server path is tested in
+/// FoxPro.SqlServer.Tests, which needs a server.
 /// </summary>
 public sealed class AdapterTests
 {
@@ -57,27 +57,6 @@ public sealed class AdapterTests
         Assert.All(rows, r => Assert.Equal(
             Math.Round((r.Budget ?? 0m) - (r.ExpTot ?? 0m) - (r.EncTot ?? 0m), 2, MidpointRounding.AwayFromZero),
             r.Unexpended));
-    }
-
-    /// <summary>
-    /// The SQL Server adapter is compiled and constructible from the same code
-    /// path as the SQLite one. It has NOT been run against a live SQL Server:
-    /// none was supplied with the RFQ. This test pins the thing that is
-    /// actually true, which is that the provider switch selects it and the
-    /// shared SQL compiles for it, and it deliberately does not claim more.
-    /// </summary>
-    [Fact]
-    public void SqlServer_provider_is_selectable_through_the_same_adapters()
-    {
-        const string SqlServerConn = "Server=tcp:example,1433;Database=maafin;Encrypt=True;";
-
-        var journal = new SqlJournalLineSource(SqlServerConn, SqlProvider.SqlServer);
-        var programs = new SqlCapitalProgramSource(SqlServerConn, SqlProvider.SqlServer);
-        var catalog = new SqlProgramCatalog(SqlServerConn, SqlProvider.SqlServer);
-
-        Assert.NotNull(journal);
-        Assert.NotNull(programs);
-        Assert.NotNull(catalog);
     }
 
     [Fact]

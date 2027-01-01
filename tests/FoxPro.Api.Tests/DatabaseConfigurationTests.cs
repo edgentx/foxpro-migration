@@ -41,11 +41,11 @@ public sealed class DatabaseConfigurationTests(ApiFactory factory) : IClassFixtu
     [InlineData("SqlServer")]
     public async Task The_provider_name_is_not_case_sensitive(string provider)
     {
-        // The connection string is a good SQLite one. If the name fell through
-        // to SQLite, health would answer 200 from the bundled extract.
+        // The connection string is a good SQLite one that SqlClient rejects. If
+        // the name fell through to SQLite, health would answer 200.
         using var host = factory.WithWebHostBuilder(b => b
             .UseSetting("Database:Provider", provider)
-            .UseSetting("Database:ConnectionString", $"Data Source={GoldenFile.DatabasePath}"));
+            .UseSetting("Database:ConnectionString", $"Data Source={GoldenFile.DatabasePath};Mode=ReadOnly"));
 
         var response = await host.CreateClient().GetAsync("/api/health");
 

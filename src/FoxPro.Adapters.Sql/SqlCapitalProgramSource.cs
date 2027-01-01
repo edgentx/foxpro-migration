@@ -38,7 +38,7 @@ public sealed class SqlCapitalProgramSource : SqlSource, ICapitalProgramSource
         var hasMdNum = ColumnExists(conn, "qrcap1", "mdnum");
 
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = hasMdNum ? WithMdNum : WithoutMdNum;
+        cmd.CommandText = $"{(hasMdNum ? WithMdNum : WithoutMdNum)} ORDER BY {RecordNumber}";
 
         var rows = new List<CapitalProgramLine>();
         using var reader = cmd.ExecuteReader();

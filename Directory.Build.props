@@ -11,7 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <InvariantGlobalization>true</InvariantGlobalization>
+
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!--
       CS1591 (missing XML comment on a public member) and CS1573 (some but not

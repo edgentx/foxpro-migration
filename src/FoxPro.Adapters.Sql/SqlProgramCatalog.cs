@@ -24,15 +24,16 @@ public sealed class SqlProgramCatalog : SqlSource, IProgramCatalog
 
         var filter = string.IsNullOrWhiteSpace(q)
             ? string.Empty
-            : "WHERE progname LIKE @q OR program LIKE @q ";
+            : @"WHERE UPPER(progname) LIKE UPPER(@q) ESCAPE '\' OR UPPER(program) LIKE UPPER(@q) ESCAPE '\' ";
 
-        // ORDER BY is required before the SQL Server form of LimitClause and
-        // harmless before SQLite's, so it is unconditional.
-        cmd.CommandText = $"SELECT {Columns} FROM qrcap1 {filter}ORDER BY program {LimitClause("@lim")}";
+        // Program codes repeat in the supplied extract, so record order breaks
+        // the tie and the same search always returns the same rows.
+        cmd.CommandText =
+            $"SELECT {Columns} FROM qrcap1 {filter}ORDER BY program, {RecordNumber} {LimitClause("@lim")}";
 
         if (filter.Length > 0)
         {
-            AddParameter(cmd, "@q", $"%{q}%");
+            AddParameter(cmd, "@q", $"%{EscapeLike(q!)}%");
         }
 
         AddParameter(cmd, "@lim", limit);
@@ -53,4 +54,14 @@ public sealed class SqlProgramCatalog : SqlSource, IProgramCatalog
 
         return rows;
     }
+
+    /// <summary>
+    /// The caller's text with every LIKE wildcard made literal. The bracket is a
+    /// wildcard to SQL Server only; escaping it is harmless to SQLite.
+    /// </summary>
+    static string EscapeLike(string text) =>
+        text.Replace(@"\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal)
+            .Replace("_", @"\_", StringComparison.Ordinal)
+            .Replace("[", @"\[", StringComparison.Ordinal);
 }

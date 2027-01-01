@@ -4,7 +4,7 @@ using FoxPro.Ports;
 namespace FoxPro.Adapters.Sql;
 
 /// <summary>
-/// Extracts X86_26 journal lines from SQL. One SQL statement, both providers.
+/// Extracts X86_26 journal lines from SQL, in record order.
 /// </summary>
 /// <remarks>
 /// The projection names every column the module reads and nothing else. That is
@@ -28,7 +28,7 @@ public sealed class SqlJournalLineSource : SqlSource, IJournalLineSource
     {
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = Sql;
+        cmd.CommandText = $"{Sql} ORDER BY {RecordNumber}";
 
         var rows = new List<JournalLine>();
         using var reader = cmd.ExecuteReader();
