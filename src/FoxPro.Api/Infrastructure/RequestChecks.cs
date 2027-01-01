@@ -17,8 +17,18 @@ public static class RequestChecks
     public static IResult? Refuse(HttpContext ctx, params string?[] checks) =>
         checks.FirstOrDefault(c => c is not null) is { } detail ? Problems.BadRequest(ctx, detail) : null;
 
-    public static string? Range(string name, int? value, int min, int max) =>
-        value is null || (value >= min && value <= max) ? null : $"{name} must be a whole number from {min} to {max}.";
+    /// <summary>
+    /// A whole number, taken as text. A parameter declared as a number is
+    /// converted by the framework before any handler runs, and a value it cannot
+    /// convert then answers 500 in Development and an unnamed 400 in Production.
+    /// </summary>
+    public static string? WholeNumber(string name, string? text, int min, int max, out int? value)
+    {
+        value = int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
+        return string.IsNullOrWhiteSpace(text) || (value >= min && value <= max)
+            ? null
+            : $"{name} must be a whole number from {min} to {max}.";
+    }
 
     public static string? IsoDate(string name, string? value) =>
         string.IsNullOrWhiteSpace(value)

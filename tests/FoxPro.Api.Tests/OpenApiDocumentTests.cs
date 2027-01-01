@@ -40,6 +40,20 @@ public sealed class OpenApiDocumentTests(ApiFactory factory) : IClassFixture<Api
         }
     }
 
+    /// <summary>The handlers take these as text to check them. A generated client must still see numbers.</summary>
+    [Fact]
+    public async Task Level_and_limit_are_published_as_integers()
+    {
+        var numbers = (await OperationsAsync())
+            .Where(o => o.Operation.TryGetProperty("parameters", out _))
+            .SelectMany(o => o.Operation.GetProperty("parameters").EnumerateArray())
+            .Where(p => p.GetProperty("name").GetString() is "level" or "limit")
+            .ToList();
+
+        Assert.Equal(6, numbers.Count);
+        Assert.All(numbers, p => Assert.Equal("integer", p.GetProperty("schema").GetProperty("type").GetString()));
+    }
+
     [Fact]
     public async Task An_endpoints_own_summary_wins_over_the_comment_on_its_handler()
     {

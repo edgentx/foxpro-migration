@@ -193,14 +193,14 @@ app.MapGet("/api/health", async (IJournalLineSource journal, IModuleInventory in
             + "configured and how much of the inventory is migrated.")
         .Response("200", "health.200", "The service is up and the adapters can read."));
 
-app.MapGet("/api/qrcap1/programs", async (string? q, int? limit, HttpContext ctx, IProgramCatalog catalog, CancellationToken cancellationToken) =>
+app.MapGet("/api/qrcap1/programs", async (string? q, string? limit, HttpContext ctx, IProgramCatalog catalog, CancellationToken cancellationToken) =>
     {
-        if (RequestChecks.Refuse(ctx, RequestChecks.Range("limit", limit, 1, SqlProgramCatalog.MaxLimit)) is { } refusal)
+        if (RequestChecks.Refuse(ctx, RequestChecks.WholeNumber("limit", limit, 1, SqlProgramCatalog.MaxLimit, out var most)) is { } refusal)
         {
             return refusal;
         }
 
-        var found = await catalog.SearchAsync(q, limit ?? 25, cancellationToken).ConfigureAwait(false);
+        var found = await catalog.SearchAsync(q, most ?? 25, cancellationToken).ConfigureAwait(false);
         var rows = found
             .Select(r => new ProgramSummaryDto(
                 r.Program, r.ProgName, r.Mpc, r.MpcName, r.Budget, r.ExpTot, r.EncTot, r.Unexpended))

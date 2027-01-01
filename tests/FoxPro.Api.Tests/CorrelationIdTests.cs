@@ -13,9 +13,6 @@ public sealed class CorrelationIdTests(ApiFactory factory) : IClassFixture<ApiFa
     [Theory]
     [InlineData("/api/health", HttpStatusCode.OK)]
     [InlineData("/swagger/v1/swagger.json", HttpStatusCode.OK)]
-    [InlineData("/api/qr86_26/table-a?limit=abc", HttpStatusCode.BadRequest)]
-    [InlineData("/no/such/path", HttpStatusCode.NotFound)]
-    [InlineData("/api/modules/QRCAP2B/run", HttpStatusCode.NotImplemented)]
     public async Task Every_answer_carries_the_header(string path, HttpStatusCode expected)
     {
         var response = await factory.CreateClient().GetAsync(path);
@@ -23,6 +20,16 @@ public sealed class CorrelationIdTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal(expected, response.StatusCode);
         Assert.NotEmpty(response.CorrelationId());
     }
+
+    [Theory]
+    [InlineData("/no/such/path", HttpStatusCode.NotFound)]
+    [InlineData("/api/modules/QRCAP2B/run", HttpStatusCode.NotImplemented)]
+    public async Task Every_refusal_is_a_problem_document_with_the_id_in_header_and_body(string path, HttpStatusCode expected) =>
+        await (await factory.CreateClient().GetAsync(path)).AssertProblemAsync(expected);
+
+    [Fact]
+    public async Task A_400_is_a_problem_document_that_names_the_parameter_and_carries_the_id() =>
+        await (await factory.CreateClient().GetAsync("/api/qr86_26/table-a?limit=abc")).AssertInvalidRequestAsync("limit");
 
     [Fact]
     public async Task A_500_carries_the_callers_id_in_the_header_and_the_body_and_no_exception_text()

@@ -25,14 +25,14 @@ public static class Qr86_26Endpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet("/api/qr86_26/table-a", async (
-                string? appgrp, string? date, int? level, int? limit, HttpContext ctx,
+                string? appgrp, string? date, string? level, string? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
                         RequestChecks.IsoDate("date", date),
-                        RequestChecks.Range("level", level, 1, 4),
-                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                        RequestChecks.WholeNumber("level", level, 1, 4, out var depth),
+                        RequestChecks.WholeNumber("limit", limit, 1, MaxLimit, out var most)) is { } refusal)
                 {
                     return refusal;
                 }
@@ -52,13 +52,13 @@ public static class Qr86_26Endpoints
                     rows = rows.Where(r => r.Accept == date);
                 }
 
-                if (level is not null)
+                if (depth is not null)
                 {
-                    rows = rows.Where(r => r.Level == level);
+                    rows = rows.Where(r => r.Level == depth);
                 }
 
                 var all = rows.ToList();
-                var page = all.Take(limit ?? DefaultLimit).Select(Qr86_26aDto.From).ToList();
+                var page = all.Take(most ?? DefaultLimit).Select(Qr86_26aDto.From).ToList();
                 return Results.Ok(new TableResponse<Qr86_26aDto>(
                     "qr86_26a", page.Count, all.Count, page, result.Diagnostics));
             })
@@ -88,14 +88,14 @@ public static class Qr86_26Endpoints
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
 
         app.MapGet("/api/qr86_26/table-b", async (
-                string? appgrp, int? level, string? no_budget, int? limit, HttpContext ctx,
+                string? appgrp, string? level, string? no_budget, string? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
-                        RequestChecks.Range("level", level, 1, 4),
+                        RequestChecks.WholeNumber("level", level, 1, 4, out var depth),
                         RequestChecks.OneOf("no_budget", no_budget, "X"),
-                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                        RequestChecks.WholeNumber("limit", limit, 1, MaxLimit, out var most)) is { } refusal)
                 {
                     return refusal;
                 }
@@ -110,9 +110,9 @@ public static class Qr86_26Endpoints
                     rows = rows.Where(r => string.Equals(r.AppGrp, appgrp, StringComparison.OrdinalIgnoreCase));
                 }
 
-                if (level is not null)
+                if (depth is not null)
                 {
-                    rows = rows.Where(r => r.Level == level);
+                    rows = rows.Where(r => r.Level == depth);
                 }
 
                 if (!string.IsNullOrWhiteSpace(no_budget))
@@ -121,7 +121,7 @@ public static class Qr86_26Endpoints
                 }
 
                 var all = rows.ToList();
-                var page = all.Take(limit ?? DefaultLimit).Select(Qr86_26bDto.From).ToList();
+                var page = all.Take(most ?? DefaultLimit).Select(Qr86_26bDto.From).ToList();
                 return Results.Ok(new TableResponse<Qr86_26bDto>(
                     "qr86_26b", page.Count, all.Count, page, result.Diagnostics));
             })
@@ -139,8 +139,8 @@ public static class Qr86_26Endpoints
                     + "to the row's own level column less EXPENDED.\n\n"
                     + "Response columns are the PRG's: flag, no_budget, appgrp, mpc, dept, actnum, level, "
                     + "level1..level4, encumber, expended, unexpended. ENCUMBER and EXPENDED are declared "
-                    + "by the module and never assigned by it, so they are zero here for the same reason "
-                    + "they are zero in the FoxPro output.")
+                    + "by the module and never assigned by it, so they are zero here and in Edgent's "
+                    + "transcription of the PRG, which is what this table is compared with.")
                 .Example("appgrp", "DCAM", "Application group, e.g. DCAM, EOEA. Omit for all groups.")
                 .Example("level", 1, "Hierarchy depth: 1 application group, 2 MPC, 3 department, 4 account.")
                 .Example("no_budget", "X", "Pass X to see only the placeholder rows added from QRCAP1.")
@@ -166,13 +166,13 @@ public static class Qr86_26Endpoints
                 .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics."));
 
         app.MapGet("/api/qr86_26/cap-movement", async (
-                string? appgrp, string? date, int? limit, HttpContext ctx,
+                string? appgrp, string? date, string? limit, HttpContext ctx,
                 IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
                         RequestChecks.IsoDate("date", date),
-                        RequestChecks.Range("limit", limit, 1, MaxLimit)) is { } refusal)
+                        RequestChecks.WholeNumber("limit", limit, 1, MaxLimit, out var most)) is { } refusal)
                 {
                     return refusal;
                 }
@@ -187,7 +187,7 @@ public static class Qr86_26Endpoints
                     .Where(r => string.IsNullOrWhiteSpace(date) || r.Accept == date)
                     .OrderBy(r => r.Accept, StringComparer.Ordinal)
                     .ThenBy(r => r.AppGrp, StringComparer.Ordinal)
-                    .Take(limit ?? DefaultLimit)
+                    .Take(most ?? DefaultLimit)
                     .Select(r => new CapMovementDto(
                         r.Accept, r.AppGrp.Length == 0 ? null : r.AppGrp,
                         r.Level1, r.Level2, r.Level3, r.Level4))

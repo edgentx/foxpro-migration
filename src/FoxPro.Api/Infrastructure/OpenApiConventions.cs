@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -40,6 +41,12 @@ public static class OpenApiConventions
             ?? throw new InvalidOperationException($"{op.OperationId} has no parameter named {parameter}");
 
         p.Example = value;
+        if (value.GetValueKind() == JsonValueKind.Number)
+        {
+            // The handler takes the text and checks it itself. To a client it is a number.
+            p.Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" };
+        }
+
         p.Description = description;
         return op;
     }

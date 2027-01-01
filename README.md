@@ -206,8 +206,8 @@ someone writes it. Then, in order:
 | `GET /api/qr86_26/cap-movement` | Application-group totals per accept date |
 | `GET /api/qrcap1/programs` | The migrated `QRCAP1` table with a derived unexpended balance |
 
-207 operations in total, 199 of them one per inventory module. Every read runs the
-module again over the full extract; nothing is cached.
+207 operations in total, 199 of them one per inventory module. Every QR86_26
+read runs the module again over the full extract; nothing is cached.
 
 **Examples are captured, not written.** `tools/capture_examples.py` calls the
 running API and records the answers, and CI captures them again and fails on a
@@ -217,9 +217,9 @@ A 500 cannot be provoked on demand, so it is not documented.
 
 **Errors** are RFC 7807 `application/problem+json` and carry the request's
 correlation id. A filter value that cannot be used (an unknown `status`, a `date`
-that is not a calendar date, a `level` outside 1 to 4, a `limit` outside its
-range) answers 400 and names the parameter. A well-formed value that matches
-nothing answers 200 with no rows.
+that is not a calendar date, a `level` that is not a whole number from 1 to 4, a
+`limit` that is not a whole number in its range) answers 400 and names the
+parameter. A well-formed value that matches nothing answers 200 with no rows.
 
 **Every answer carries `X-Correlation-Id`**, a 500 included. An inbound one is
 honored after it is capped and stripped to a safe character set. Logs are one

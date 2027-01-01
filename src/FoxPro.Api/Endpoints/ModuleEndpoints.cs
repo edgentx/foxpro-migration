@@ -130,7 +130,6 @@ public static class ModuleEndpoints
         {
             if (module.Status == ModuleStatus.Migrated)
             {
-
                 MapMigratedRun(app, module);
                 continue;
             }

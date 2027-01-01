@@ -44,6 +44,15 @@ internal static class HttpAssertions
         return body;
     }
 
+    /// <summary>The 400 this API documents for a query value it cannot use.</summary>
+    public static async Task AssertInvalidRequestAsync(this HttpResponseMessage response, string parameter)
+    {
+        var problem = await response.AssertProblemAsync(HttpStatusCode.BadRequest);
+        Assert.Equal("tag:edgentllc.com,2026:foxpro-migration/problems/invalid-request", problem.GetProperty("type").GetString());
+        Assert.StartsWith(parameter + " must be ", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Equal(response.RequestMessage!.RequestUri!.AbsolutePath, problem.GetProperty("instance").GetString());
+    }
+
     public static string CorrelationId(this HttpResponseMessage response)
     {
         Assert.True(response.Headers.TryGetValues("X-Correlation-Id", out var values), "the answer has no X-Correlation-Id header");
