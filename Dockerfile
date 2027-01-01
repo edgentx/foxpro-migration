@@ -23,6 +23,7 @@ COPY src/FoxPro.Adapters.Sql/FoxPro.Adapters.Sql.csproj src/FoxPro.Adapters.Sql/
 COPY src/FoxPro.Api/FoxPro.Api.csproj src/FoxPro.Api/
 COPY tests/FoxPro.Domain.Tests/FoxPro.Domain.Tests.csproj tests/FoxPro.Domain.Tests/
 COPY tests/FoxPro.Api.Tests/FoxPro.Api.Tests.csproj tests/FoxPro.Api.Tests/
+COPY tests/FoxPro.SqlServer.Tests/FoxPro.SqlServer.Tests.csproj tests/FoxPro.SqlServer.Tests/
 # The inventory CSV is an embedded resource of the adapters project, so restore
 # needs it present before the project can even be evaluated.
 COPY data/module-inventory.csv data/

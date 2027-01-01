@@ -17,5 +17,6 @@
     <!-- The golden file the VFP oracle produced, and the migrated extract. -->
     <None Include="golden/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/ma.db" Link="ma.db" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../db/sqlserver/schema.sql" Link="schema.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
