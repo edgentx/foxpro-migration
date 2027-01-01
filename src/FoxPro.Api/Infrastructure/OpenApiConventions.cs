@@ -79,33 +79,6 @@ public static class OpenApiConventions
         return op;
     }
 
-    /// <summary>
-    /// Replace the inferred 200 with the 302 this operation actually returns.
-    /// A documented status the endpoint cannot produce is worse than an
-    /// undocumented one: it sends a client generator down a path that never runs.
-    /// </summary>
-    public static OpenApiOperation RedirectsTo(this OpenApiOperation op, string location)
-    {
-        ArgumentNullException.ThrowIfNull(op);
-
-        op.Responses = [];
-        op.Responses["302"] = new OpenApiResponse
-        {
-            Description = $"Redirects to {location}, where this module is published.",
-            Headers = new Dictionary<string, IOpenApiHeader>(StringComparer.Ordinal)
-            {
-                ["Location"] = new OpenApiHeader
-                {
-                    Description = "The module's own endpoint.",
-                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
-                    Example = JsonValue.Create(location),
-                },
-            },
-        };
-
-        return op;
-    }
-
     /// <summary>Summary plus the long-form description an evaluator reads on the page.</summary>
     public static OpenApiOperation Describe(this OpenApiOperation op, string summary, string description)
     {

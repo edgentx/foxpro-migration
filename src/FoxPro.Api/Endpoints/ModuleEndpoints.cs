@@ -126,8 +126,7 @@ public static class ModuleEndpoints
         {
             if (module.Status == ModuleStatus.Migrated)
             {
-                // A migrated module's run endpoint forwards to its real
-                // implementation rather than reimplementing it here.
+
                 MapMigratedRun(app, module);
                 continue;
             }
@@ -138,10 +137,20 @@ public static class ModuleEndpoints
 
     static void MapMigratedRun(WebApplication app, ModuleDescriptor module)
     {
-        app.MapGet($"/api/modules/{module.PrgName}/run", (HttpContext ctx) =>
-                Results.Redirect("/api/qr86_26/run", permanent: false, preserveMethod: false))
+        // The link runs the module itself. It used to redirect to the POST-only
+        // /api/qr86_26/run, which a followed GET can only answer with 405. A
+        // module marked migrated without a handler here stops the host at
+        // startup, so the inventory cannot promise a run that does not exist.
+        Delegate run = module.PrgName switch
+        {
+            "QR86_26" => Qr86_26Endpoints.Run,
+            _ => throw new InvalidOperationException($"{module.PrgName} is marked migrated and has no run handler"),
+        };
+
+        app.MapGet($"/api/modules/{module.PrgName}/run", run)
             .WithTags($"{module.Name} (inventory)")
             .WithName($"Run_{module.PrgName}")
+            .Produces<RunSummaryDto>(StatusCodes.Status200OK)
             .Document(op => op
                 .Describe(
                     $"{module.PrgName}: migrated, translated and equivalence-proven",
@@ -149,10 +158,10 @@ public static class ModuleEndpoints
                     + "supplied with the RFQ, translated into this solution's domain layer, and is "
                     + "checked on every build against an oracle transcribed line for line from that "
                     + "source.\n\n"
-                    + "This entry redirects to the module's own surface: POST /api/qr86_26/run to "
-                    + "execute it, GET /api/qr86_26/table-a and /api/qr86_26/table-b for the two "
-                    + "tables it writes.")
-                .RedirectsTo("/api/qr86_26/run"));
+                    + "This link runs the module and returns its run summary, the same answer as "
+                    + "POST /api/qr86_26/run. The run only reads, so GET is safe. The two tables it "
+                    + "computes are at GET /api/qr86_26/table-a and /api/qr86_26/table-b.")
+                .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics."));
     }
 
     static void MapAwaitingSourceRun(WebApplication app, ModuleDescriptor module)

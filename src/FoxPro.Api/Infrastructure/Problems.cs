@@ -41,7 +41,8 @@ public static class Problems
                 ["prgname"] = module.PrgName,
                 ["module_group"] = module.Name,
                 ["required_artifact"] = $"{module.PrgName}.PRG",
-                ["status"] = "awaiting-source",
+                // Not "status": RFC 7807 reserves that name for the number.
+                ["module_status"] = "awaiting-source",
             },
         });
     }

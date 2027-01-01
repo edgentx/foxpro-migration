@@ -244,10 +244,10 @@ Two rules keep that claim precise:
 | `GET /api/health` | Liveness proven by reading the migrated table through the adapter |
 | `GET /api/modules` | The 199-module inventory with each module's true state |
 | `GET /api/modules/{prg}` | One module's entry |
-| `GET /api/modules/{prg}/run` | One per module: QR86_26 runs, the other 198 answer 501 |
+| `GET /api/modules/{prg}/run` | One per module: QR86_26 runs and returns its summary, the other 198 answer 501 |
 | `GET /api/qr86_26/table-a` | `QR86_26A` in the PRG's column names |
 | `GET /api/qr86_26/table-b` | `QR86_26B` in the PRG's column names |
-| `POST /api/qr86_26/run` | Batch execution, returns the run summary |
+| `POST /api/qr86_26/run` | The same run as the QR86_26 link above, for a scheduler |
 | `GET /api/qr86_26/cap-movement` | Application-group totals per accept date |
 | `GET /api/qrcap1/programs` | The migrated `QRCAP1` table with a derived unexpended balance |
 

@@ -125,28 +125,7 @@ public static class Qr86_26Endpoints
                 .Response("200", "qr86_26.table-b.200", "QR86_26B rows, plus the total before paging and any run diagnostics.")
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
 
-        app.MapPost("/api/qr86_26/run", (
-                IJournalLineSource journal, ICapitalProgramSource programs) =>
-            {
-                var started = DateTimeOffset.UtcNow;
-                var clock = Stopwatch.StartNew();
-                var lines = journal.JournalLines();
-                var budget = programs.ProgramLines();
-                var result = Qr86_26Module.Run(lines, budget);
-                clock.Stop();
-
-                return Results.Ok(new RunSummaryDto(
-                    Module: "QR86_26",
-                    StartedAt: started,
-                    DurationMs: clock.ElapsedMilliseconds,
-                    JournalLinesRead: lines.Count,
-                    BudgetLinesRead: budget.Count,
-                    TableARows: result.TableA.Count,
-                    TableBRows: result.TableB.Count,
-                    FlaggedRows: result.TableA.Count(r => r.Flag == "X") + result.TableB.Count(r => r.Flag == "X"),
-                    NoBudgetRows: result.TableB.Count(r => r.NoBudget == "X"),
-                    Diagnostics: result.Diagnostics));
-            })
+        app.MapPost("/api/qr86_26/run", Run)
             .WithTags(Tag)
             .WithName("Qr86_26Run")
             .Produces<RunSummaryDto>(StatusCodes.Status200OK)
@@ -201,6 +180,33 @@ public static class Qr86_26Endpoints
                 .Example("limit", 5, "Maximum rows returned. 1 to 5000, default 500.")
                 .Response("200", "qr86_26.cap-movement.200", "Application-group totals per accept date.")
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
+    }
+
+    /// <summary>
+    /// Run the module and summarize it. Published twice, as POST here and as GET
+    /// on the inventory's run link. The run reads two tables and stores nothing,
+    /// so GET is safe and both verbs give the same answer.
+    /// </summary>
+    internal static IResult Run(IJournalLineSource journal, ICapitalProgramSource programs)
+    {
+        var started = DateTimeOffset.UtcNow;
+        var clock = Stopwatch.StartNew();
+        var lines = journal.JournalLines();
+        var budget = programs.ProgramLines();
+        var result = Qr86_26Module.Run(lines, budget);
+        clock.Stop();
+
+        return Results.Ok(new RunSummaryDto(
+            Module: "QR86_26",
+            StartedAt: started,
+            DurationMs: clock.ElapsedMilliseconds,
+            JournalLinesRead: lines.Count,
+            BudgetLinesRead: budget.Count,
+            TableARows: result.TableA.Count,
+            TableBRows: result.TableB.Count,
+            FlaggedRows: result.TableA.Count(r => r.Flag == "X") + result.TableB.Count(r => r.Flag == "X"),
+            NoBudgetRows: result.TableB.Count(r => r.NoBudget == "X"),
+            Diagnostics: result.Diagnostics));
     }
 
     const int DefaultLimit = 500;
