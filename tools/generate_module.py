@@ -22,6 +22,7 @@ refuses to manufacture: behavior for a module nobody has read.
 Once the module is implemented, add its name to CsvModuleInventory.WithSource
 and its endpoint moves from 501 to live on the next build.
 
+    python3 tools/generate_module.py --list
     python3 tools/generate_module.py --module QRCAP2B
     python3 tools/generate_module.py --module QRCAP2B --force
 """
@@ -29,6 +30,7 @@ and its endpoint moves from 501 to live on the next build.
 import argparse
 import csv
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -213,16 +215,29 @@ def inventory():
         return {row["prgname"].upper(): row["name"] for row in csv.DictReader(f)}
 
 
+def migrated():
+    """The modules the API reports as migrated, read from the one place that says so."""
+    source = (ROOT / "src" / "FoxPro.Adapters.Sql" / "CsvModuleInventory.cs").read_text()
+    declared = re.search(r"WithSource = new\(.*?\) \{(.*?)\};", source, re.DOTALL)
+    if declared is None:
+        raise SystemExit("CsvModuleInventory.cs no longer declares WithSource the way this tool reads it")
+    return {name.upper() for name in re.findall(r'"([^"]+)"', declared.group(1))}
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--module", required=True, help="a program name from data/module-inventory.csv, e.g. QRCAP2B")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--module", help="a program name from data/module-inventory.csv, e.g. QRCAP2B")
     ap.add_argument("--force", action="store_true", help="overwrite files that already exist")
-    ap.add_argument("--list", action="store_true", help="list every module still awaiting source and exit")
+    what.add_argument("--list", action="store_true", help="list every module still awaiting source and exit")
     args = ap.parse_args()
 
     inv = inventory()
     if args.list:
+        done = migrated()
         for prg, group in sorted(inv.items()):
+            if prg in done:
+                continue
             print(f"{prg:12s} {group}")
         return
 
