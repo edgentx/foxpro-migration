@@ -30,15 +30,7 @@ builder.Logging.AddJsonConsole(o =>
 // One switch decides the whole data path. Sqlite is the migrated extract the
 // demonstration runs on; SqlServer is the Commonwealth's target platform. The
 // adapters share their SQL, so this choice changes the driver and nothing else.
-var provider = builder.Configuration["Database:Provider"] switch
-{
-    "sqlserver" or "SqlServer" => SqlProvider.SqlServer,
-    _ => SqlProvider.Sqlite,
-};
-
-var connectionString = builder.Configuration["Database:ConnectionString"]
-    ?? builder.Configuration["ConnectionStrings:FoxPro"]
-    ?? $"Data Source={builder.Configuration["DB_PATH"] ?? "ma.db"}";
+var (provider, connectionString) = DatabaseSettings.From(builder.Configuration);
 
 builder.Services.AddSingleton<IJournalLineSource>(_ => new SqlJournalLineSource(connectionString, provider));
 builder.Services.AddSingleton<ICapitalProgramSource>(_ => new SqlCapitalProgramSource(connectionString, provider));
