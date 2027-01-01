@@ -19,11 +19,15 @@ touched, and no field is invented.
 Usage:
     python3 tools/capture_examples.py --base http://127.0.0.1:8080 \
         --out src/FoxPro.Api/openapi-examples.json
+
+With --check it writes nothing, and exits 1 if the file at --out differs from
+what the API answers now. CI runs it that way.
 """
 
 import argparse
 import datetime
 import json
+import sys
 import urllib.error
 import urllib.request
 
@@ -93,6 +97,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base", default="http://127.0.0.1:8080")
     ap.add_argument("--out", default="src/FoxPro.Api/openapi-examples.json")
+    ap.add_argument("--check", action="store_true", help="compare with --out instead of writing it")
     args = ap.parse_args()
 
     captured = {}
@@ -113,6 +118,16 @@ def main():
         if not rows:
             raise SystemExit(f"{key}: {source}.{field} came back empty, so there is nothing to show")
         captured[key] = rows[0]
+
+    if args.check:
+        with open(args.out) as f:
+            committed = json.load(f)
+        committed.pop("_meta", None)
+        stale = sorted(k for k in committed.keys() | captured.keys() if committed.get(k) != captured.get(k))
+        for key in stale:
+            print(f"differs: {key}")
+        print(f"{len(captured)} examples checked, {len(stale)} out of date")
+        sys.exit(1 if stale else 0)
 
     captured["_meta"] = {
         "captured_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),

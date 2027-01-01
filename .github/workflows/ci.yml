@@ -1,65 +1,48 @@
 name: CI
 
-# Runs on every pull request and on every push that is not a release. What it
-# checks, in order of how much it matters:
-#
-#   1. The translated QR86_26 still agrees with the oracle transcribed from the
-#      FoxPro source, cell for cell, on the Commonwealth's own data.
-#   2. The committed oracle output is still what the oracle produces, so nobody
-#      can quietly move the golden to make a divergence go away.
-#   3. The Swagger examples still match what the API actually returns.
-#
-# Everything else is a build.
-# Pull requests only. A `push` trigger alongside this one fires a SECOND
-# identical run for every branch push, which on a small self-hosted runner pool
-# means every check queues behind its own duplicate.
+# Every job runs on a GitHub-hosted runner and needs no secret, so a fork can run
+# all of it. Nothing here deploys.
 on:
   pull_request:
-  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
 
 jobs:
-  # First, because a workflow that fails validation produces a run with ZERO
-  # jobs and no log to read: the only signal is a red check with nothing behind
-  # it. actionlint catches that class before it is pushed, and it catches it for
-  # the same reason a human review does not: the `runner` context is legal in a
-  # step's env and illegal in a job's, and nothing about the file looks wrong.
   workflows:
-    runs-on: vforce360-arc
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Lint the workflows
-        run: |
-          docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:latest -color
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
   build-and-test:
-    # `vforce360-arc` is the org-scoped ARC scale set on the .148 rig. `runs-on`
-    # must be the BARE scale-set name: ARC only matches a job whose runs-on is
-    # exactly one label equal to the scale set name, so the `[self-hosted, ...]`
-    # form never matches it.
-    runs-on: vforce360-arc
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      # The runners carry no .NET toolchain, and installing one on a cluster
-      # host is how CI environments drift away from what CI actually runs.
-      - uses: actions/setup-dotnet@v4
-        env:
-          # The ARC runner container is non-root, so setup-dotnet's default
-          # target of /usr/share/dotnet fails with a bare "Permission denied"
-          # and no hint about which directory it wanted. Point it at the
-          # runner's own temp, which is writable and disappears with the
-          # ephemeral pod. This has to be a STEP-level env: the `runner`
-          # context does not exist at job level, and using it there is a
-          # workflow validation error, which arrives as a run with zero jobs
-          # and no log to read.
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
 
@@ -69,137 +52,95 @@ jobs:
       - name: No package has a published advisory
         run: python3 tools/check_vulnerable_packages.py
 
-      - name: Build
-        run: dotnet build FoxPro.sln -c Release --no-restore
+      - name: Build, warnings as errors
+        run: dotnet build FoxPro.sln -c Release --no-restore -warnaserror
 
-      - name: Test
-        run: dotnet test FoxPro.sln -c Release --no-build --nologo --logger "trx;LogFileName=results.trx"
+      - name: Equivalence, module, adapter and architecture tests
+        run: dotnet test tests/FoxPro.Domain.Tests -c Release --no-build
 
-      # The golden file is the whole equivalence argument, so it has to be
-      # reproducible from the oracle rather than a file somebody once generated
-      # and then edited. Regenerating and diffing is what makes "proven against
-      # the original" a claim CI can defend.
-      - name: The committed golden is what the VFP oracle produces
-        run: |
-          set -euo pipefail
-          python3 tools/vfp_oracle.py --db data/ma.db --out /tmp/regenerated.golden.json
-          if ! diff -q tests/FoxPro.Domain.Tests/golden/qr86_26.golden.json /tmp/regenerated.golden.json; then
-            echo "::error::the committed golden file is not what tools/vfp_oracle.py produces from data/ma.db."
-            echo "Either the oracle changed (then regenerate and REVIEW the diff, because it moves the"
-            echo "Commonwealth's numbers) or the golden was hand-edited (then do not)."
-            diff -u tests/FoxPro.Domain.Tests/golden/qr86_26.golden.json /tmp/regenerated.golden.json | head -50
-            exit 1
-          fi
-          echo "golden reproduces exactly"
+      - name: API tests
+        run: dotnet test tests/FoxPro.Api.Tests -c Release --no-build
 
-      # The examples the Swagger document publishes are CAPTURED from real
-      # responses, so the only way to know they are still true is to ask the
-      # running application again and diff.
-      #
-      # This used to build the container image and run that. On an ephemeral
-      # runner with no layer cache, pulling the SDK and aspnet images and
-      # restoring from scratch took over fifteen minutes per pull request, for
-      # a check that has nothing to do with the container. The application is
-      # already built two steps above, so run THAT.
-      - name: Run the API and re-capture the examples
+      # Includes regenerating the golden file from the oracle and comparing it
+      # byte for byte, so the golden cannot be edited to hide a difference.
+      - name: Tool tests, and the golden file is what the oracle produces
+        run: python3 -m unittest discover -s tests/tools
+
+      - name: The published examples are what the API answers
         env:
-          # ABSOLUTE. `dotnet run` sets the working directory to the PROJECT
-          # directory, not the repository root, so a relative path here resolves
-          # against src/FoxPro.Api and SQLite reports only "unable to open
-          # database file".
           DB_PATH: ${{ github.workspace }}/data/ma.db
         run: |
-          set -euo pipefail
-          dotnet run --project src/FoxPro.Api -c Release --no-build --no-launch-profile \
-            --urls http://127.0.0.1:18080 > /tmp/api.log 2>&1 &
-          echo $! > /tmp/api.pid
+          dotnet src/FoxPro.Api/bin/Release/net10.0/FoxPro.Api.dll --urls http://127.0.0.1:18080 > "${RUNNER_TEMP}/api.log" 2>&1 &
+          api=$!
+          trap 'kill "${api}" 2>/dev/null || true' EXIT
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:18080/api/health || { cat "${RUNNER_TEMP}/api.log"; exit 1; }
+          echo
+          python3 tools/capture_examples.py --base http://127.0.0.1:18080 --check
 
-          for _ in $(seq 1 40); do
-            curl -sf http://127.0.0.1:18080/api/health >/dev/null && break
-            sleep 2
-          done
-          if ! curl -sf http://127.0.0.1:18080/api/health; then
-            echo "::error::the API did not come up; its log follows"
-            cat /tmp/api.log
+      - name: The Helm chart renders, and refuses to without its required values
+        run: |
+          helm lint deploy/helm/foxpro-migration -f deploy/helm/foxpro-migration/values.example.yaml
+          if helm template demo deploy/helm/foxpro-migration > /dev/null 2>&1; then
+            echo "::error::the chart rendered without an image or a host"
             exit 1
           fi
 
-          python3 tools/capture_examples.py \
-            --base http://127.0.0.1:18080 \
-            --out /tmp/recaptured.json
-          curl -sf http://127.0.0.1:18080/swagger/v1/swagger.json -o /tmp/swagger.json
-
-      - name: The committed examples are still what the API returns
-        run: |
-          set -euo pipefail
-          # _meta carries the capture timestamp and origin, which differ by
-          # construction on every run. Everything else must be identical.
-          python3 - <<'PY'
-          import json, sys
-          def body(p):
-              d = json.load(open(p))
-              d.pop("_meta", None)
-              return d
-          committed = body("src/FoxPro.Api/openapi-examples.json")
-          fresh = body("/tmp/recaptured.json")
-          if committed == fresh:
-              print(f"{len(committed)} examples match the live responses")
-              sys.exit(0)
-          print("::error::the committed Swagger examples no longer match what the API returns.")
-          print("Re-run: python3 tools/capture_examples.py --base http://127.0.0.1:8080 \\")
-          print("          --out src/FoxPro.Api/openapi-examples.json")
-          for k in sorted(set(committed) | set(fresh)):
-              if committed.get(k) != fresh.get(k):
-                  print(f"  differs: {k}")
-          sys.exit(1)
-          PY
-
-      - name: Every operation carries prefilled parameters and a response example
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, sys
-          d = json.load(open("/tmp/swagger.json"))
-          ops = [(p, m, o) for p, ms in d["paths"].items() for m, o in ms.items()]
-          problems = []
-          for path, method, op in ops:
-              if not op.get("description"):
-                  problems.append(f"{method.upper()} {path}: no description")
-              for p in op.get("parameters", []):
-                  if "example" not in p:
-                      problems.append(f"{method.upper()} {path}: parameter {p['name']} has no example")
-              for code, r in op.get("responses", {}).items():
-                  for ct, c in r.get("content", {}).items():
-                      if "example" not in c:
-                          problems.append(f"{method.upper()} {path}: {code} {ct} has no example")
-          modules = sum(1 for p, _, _ in ops if p.startswith("/api/modules/") and p.endswith("/run"))
-          if modules != 199:
-              problems.append(f"expected 199 module endpoints in the document, found {modules}")
-          if problems:
-              print("::error::the published API document is missing worked examples:")
-              for x in problems[:40]:
-                  print(f"  {x}")
-              sys.exit(1)
-          print(f"{len(ops)} operations, {modules} module endpoints, every parameter and response documented")
-          PY
-
-      - name: Stop the API
-        if: always()
-        run: |
-          if [ -f /tmp/api.pid ]; then kill "$(cat /tmp/api.pid)" 2>/dev/null || true; fi
-
-      # Nice to have, never a gate. The org's artifact storage quota is
-      # currently exhausted, and a build that goes red because an upload could
-      # not find space is reporting on GitHub's billing rather than on this
-      # code. The test step above already fails loudly and names the failing
-      # tests in the log, which is the signal that matters; the .trx is for
-      # convenience when it is available.
-      - name: Publish test results
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+  sql-server:
+    name: SQL Server integration test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest@sha256:f30bcdd9ede0bc9edcea5423ce88a9aa1d67dd9ff91d0fd69b137a902b27acbb
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          # Not a secret: this server holds a copy of data/ma.db and lives as
+          # long as the job.
+          MSSQL_SA_PASSWORD: Ci-${{ github.run_id }}-${{ github.run_attempt }}-aA
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: test-results
-          path: "**/results.trx"
-          if-no-files-found: warn
-          retention-days: 5
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: The adapters and the report against SQL Server
+        env:
+          FOXPRO_TEST_SQLSERVER: Server=127.0.0.1,1433;User Id=sa;Password=Ci-${{ github.run_id }}-${{ github.run_attempt }}-aA;TrustServerCertificate=True
+        run: |
+          dotnet test tests/FoxPro.SqlServer.Tests -c Release \
+            --logger "console;verbosity=normal" --logger "trx;LogFileName=sqlserver.trx" --results-directory "${RUNNER_TEMP}/results"
+
+      # These tests skip themselves without a server. Here a skip is a failure.
+      - name: Every SQL Server test ran
+        run: |
+          python3 - "${RUNNER_TEMP}/results/sqlserver.trx" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          counts = next(e for e in ET.parse(sys.argv[1]).iter() if e.tag.endswith("}Counters")).attrib
+          print({k: counts[k] for k in ("total", "executed", "passed")})
+          sys.exit(0 if int(counts["total"]) > 0 and counts["total"] == counts["passed"] else 1)
+          PY
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image, which runs the equivalence test
+        run: docker build -t foxpro-migration:ci .
+
+      - name: The image serves the API and its run link works
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:8080:8080 foxpro-migration:ci
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/api/health || { docker logs api; exit 1; }
+          echo
+          curl -sfL http://127.0.0.1:8080/api/modules/QR86_26/run

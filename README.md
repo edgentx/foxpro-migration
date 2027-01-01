@@ -227,42 +227,23 @@ JSON object per line and carry the same id.
 
 ---
 
-## CI/CD
+## Continuous integration
 
-`ci.yml` on every pull request:
+`.github/workflows/ci.yml` runs on every pull request and on every push to
+`main`, on GitHub-hosted runners, with no secrets:
 
-- build and test on `vforce360-arc` with `actions/setup-dotnet`
-- **regenerate the golden from the oracle and diff it against the committed
-  one**, so nobody can quietly move the golden to make a divergence go away
-- build the real image, run it, re-capture the Swagger examples and diff
-- assert the published document has 199 module endpoints and that every
-  parameter and every response carries an example
+- lint the workflow
+- restore, and fail on any package with a published advisory
+- build with warnings as errors, then run the unit and API tests
+- regenerate the golden file from the oracle and compare it byte for byte
+- capture the API examples again and compare them with the committed ones
+- render the Helm chart
+- run the SQL Server integration test against a SQL Server container, and fail if
+  any of its tests was skipped
+- build the container image, start it, and follow the QR86_26 run link
 
-`deploy.yml` on merge to `main`, on `vforce360-deploy`:
+## Deployment
 
-- build (the Dockerfile runs the equivalence test as a build stage, so a
-  divergent module fails before anything is pushed)
-- push to `192.168.0.118:32000/edgent/foxpro-migration` with an auto-incremented
-  tag
-- resolve the digest the registry accepted and deploy by digest, never by tag:
-  microk8s caches by tag and will happily serve a stale image for one it has
-  seen before
-- adopt the live objects into the Helm release, then `helm upgrade --install
-  --wait`
-- smoke test the public host end to end: health, 199 modules in the served
-  document, and a relative server list
-
-### Two deployment details worth knowing
-
-**The Service is headless, on purpose.** This cluster's service CIDR is
-exhausted and cannot allocate new ClusterIPs (cockpit#1142), so a Service with a
-virtual IP does not create at all. ingress-nginx resolves the headless Service
-to its endpoints and proxies to the pod. Do not "fix" this to `ClusterIP`.
-
-**The chart adopts rather than recreates.** The live `Deployment`, `Service` and
-`Ingress` named `foxpro-demo` were created with `kubectl apply` before this
-repository existed. Helm refuses to adopt an object lacking its ownership
-metadata, so the deploy job stamps that metadata first, idempotently. The
-alternative, delete and recreate, takes the host down and would let two
-immutable fields (the Deployment's selector and the Service's `clusterIP`)
-change silently.
+Deployment is done outside this repository. `deploy/helm/foxpro-migration` is a
+chart for the image; it has no defaults for the image, the host name or the TLS
+secret, and `values.example.yaml` shows what to supply. Pin the image by digest.
