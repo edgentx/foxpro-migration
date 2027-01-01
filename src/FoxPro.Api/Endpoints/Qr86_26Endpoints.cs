@@ -24,9 +24,9 @@ public static class Qr86_26Endpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet("/api/qr86_26/table-a", (
+        app.MapGet("/api/qr86_26/table-a", async (
                 string? appgrp, string? date, int? level, int? limit, HttpContext ctx,
-                IJournalLineSource journal, ICapitalProgramSource programs) =>
+                IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
@@ -37,7 +37,9 @@ public static class Qr86_26Endpoints
                     return refusal;
                 }
 
-                var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+                var result = Qr86_26Module.Run(
+                    await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false),
+                    await programs.ProgramLinesAsync(cancellationToken).ConfigureAwait(false));
                 IEnumerable<Qr86_26aRow> rows = result.TableA;
 
                 if (!string.IsNullOrWhiteSpace(appgrp))
@@ -84,9 +86,9 @@ public static class Qr86_26Endpoints
                 .Response("200", "qr86_26.table-a.200", "QR86_26A rows, plus the total before paging and any run diagnostics.")
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
 
-        app.MapGet("/api/qr86_26/table-b", (
+        app.MapGet("/api/qr86_26/table-b", async (
                 string? appgrp, int? level, string? no_budget, int? limit, HttpContext ctx,
-                IJournalLineSource journal, ICapitalProgramSource programs) =>
+                IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
@@ -97,7 +99,9 @@ public static class Qr86_26Endpoints
                     return refusal;
                 }
 
-                var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+                var result = Qr86_26Module.Run(
+                    await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false),
+                    await programs.ProgramLinesAsync(cancellationToken).ConfigureAwait(false));
                 IEnumerable<Qr86_26bRow> rows = result.TableB;
 
                 if (!string.IsNullOrWhiteSpace(appgrp))
@@ -143,7 +147,7 @@ public static class Qr86_26Endpoints
                 .Response("200", "qr86_26.table-b.200", "QR86_26B rows, plus the total before paging and any run diagnostics.")
                 .WithProblemResponses(StatusCodes.Status400BadRequest));
 
-        app.MapPost("/api/qr86_26/run", Run)
+        app.MapPost("/api/qr86_26/run", RunAsync)
             .WithTags(Tag)
             .WithName("Qr86_26Run")
             .Produces<RunSummaryDto>(StatusCodes.Status200OK)
@@ -160,9 +164,9 @@ public static class Qr86_26Endpoints
                     + "qr86_26b.csv and exits, for a cron or SQL Agent schedule.")
                 .Response("200", "qr86_26.run.200", "Run summary: counts, duration and any diagnostics."));
 
-        app.MapGet("/api/qr86_26/cap-movement", (
+        app.MapGet("/api/qr86_26/cap-movement", async (
                 string? appgrp, string? date, int? limit, HttpContext ctx,
-                IJournalLineSource journal, ICapitalProgramSource programs) =>
+                IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken) =>
             {
                 if (RequestChecks.Refuse(
                         ctx,
@@ -172,7 +176,9 @@ public static class Qr86_26Endpoints
                     return refusal;
                 }
 
-                var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+                var result = Qr86_26Module.Run(
+                    await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false),
+                    await programs.ProgramLinesAsync(cancellationToken).ConfigureAwait(false));
                 var rows = result.TableA
                     .Where(r => r.Mpc.Length == 0 && r.Dept.Length == 0 && r.ActNum.Length == 0)
                     .Where(r => string.IsNullOrWhiteSpace(appgrp)
@@ -213,12 +219,13 @@ public static class Qr86_26Endpoints
     /// on the inventory's run link. The run reads two tables and stores nothing,
     /// so GET is safe and both verbs give the same answer.
     /// </summary>
-    internal static IResult Run(IJournalLineSource journal, ICapitalProgramSource programs)
+    internal static async Task<IResult> RunAsync(
+        IJournalLineSource journal, ICapitalProgramSource programs, CancellationToken cancellationToken)
     {
         var started = DateTimeOffset.UtcNow;
         var clock = Stopwatch.StartNew();
-        var lines = journal.JournalLines();
-        var budget = programs.ProgramLines();
+        var lines = await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false);
+        var budget = await programs.ProgramLinesAsync(cancellationToken).ConfigureAwait(false);
         var result = Qr86_26Module.Run(lines, budget);
         clock.Stop();
 

@@ -53,7 +53,9 @@ public static class BatchRunner
         var journal = scope.ServiceProvider.GetRequiredService<IJournalLineSource>();
         var programs = scope.ServiceProvider.GetRequiredService<ICapitalProgramSource>();
 
-        var result = Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+        var result = Qr86_26Module.Run(
+            await journal.JournalLinesAsync(CancellationToken.None).ConfigureAwait(false),
+            await programs.ProgramLinesAsync(CancellationToken.None).ConfigureAwait(false));
 
         Directory.CreateDirectory(outDir);
         var pathA = Path.Combine(outDir, "qr86_26a.csv");

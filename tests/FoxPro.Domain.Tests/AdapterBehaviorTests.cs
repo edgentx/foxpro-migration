@@ -31,7 +31,7 @@ public sealed class AdapterBehaviorTests : IDisposable
     /// which is what any database is free to do when no order is asked for.
     /// </summary>
     [Fact]
-    public void Rows_come_back_in_record_order_even_when_an_index_would_reorder_them()
+    public async Task Rows_come_back_in_record_order_even_when_an_index_would_reorder_them()
     {
         Execute("""
             CREATE TABLE x86_26 (lineamt NUMERIC, incdec NUMERIC, mdnum TEXT, actnum TEXT, level0 NUMERIC, app_grp TEXT, mpc TEXT, accept DATE, unread VARCHAR(2000));
@@ -42,8 +42,8 @@ public sealed class AdapterBehaviorTests : IDisposable
             INSERT INTO qrcap1 VALUES ('ZZZZ','M',''), ('AAAA','M','');
             """);
 
-        var journal = new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLines();
-        var budget = new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLines();
+        var journal = await new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLinesAsync(default);
+        var budget = await new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLinesAsync(default);
 
         Assert.Equal(["ZZZZ", "AAAA"], journal.Select(l => l.AppGrp));
         Assert.Equal(["ZZZZ", "AAAA"], budget.Select(l => l.AppGrp));
@@ -54,7 +54,7 @@ public sealed class AdapterBehaviorTests : IDisposable
     /// one key to FoxPro, and must not become two hierarchy nodes here.
     /// </summary>
     [Fact]
-    public void Blank_padding_is_removed_from_character_columns()
+    public async Task Blank_padding_is_removed_from_character_columns()
     {
         Execute("""
             CREATE TABLE x86_26 (lineamt NUMERIC, incdec NUMERIC, mdnum TEXT, actnum TEXT, level0 NUMERIC, app_grp TEXT, mpc TEXT, accept DATE);
@@ -63,10 +63,10 @@ public sealed class AdapterBehaviorTests : IDisposable
             INSERT INTO qrcap1 VALUES ('DCAM  ','    ','AGO ');
             """);
 
-        var line = Assert.Single(new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLines());
+        var line = Assert.Single(await new SqlJournalLineSource(Conn, SqlProvider.Sqlite).JournalLinesAsync(default));
         Assert.Equal(("AGO", "", "DCAM", "MP"), (line.MdNum, line.ActNum, line.AppGrp, line.Mpc));
 
-        var budget = Assert.Single(new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLines());
+        var budget = Assert.Single(await new SqlCapitalProgramSource(Conn, SqlProvider.Sqlite).ProgramLinesAsync(default));
         Assert.Equal(("DCAM", "", "AGO"), (budget.AppGrp, budget.Mpc, budget.MdNum));
     }
 
@@ -77,21 +77,21 @@ public sealed class AdapterBehaviorTests : IDisposable
     [InlineData("[", "D[X")]
     [InlineData("\\", "E\\X")]
     [InlineData("a", "AXX")]
-    public void Search_text_is_matched_literally_and_without_regard_to_case(string search, string expected)
+    public async Task Search_text_is_matched_literally_and_without_regard_to_case(string search, string expected)
     {
         Execute("""
             CREATE TABLE qrcap1 (program TEXT, progname TEXT, mpc TEXT, mpc_name TEXT, budget NUMERIC, exptot NUMERIC, enctot NUMERIC);
             INSERT INTO qrcap1 VALUES ('1','AXX','','',0,0,0), ('2','B_X','','',0,0,0), ('3','C%X','','',0,0,0), ('4','D[X','','',0,0,0), ('5','E\X','','',0,0,0);
             """);
 
-        var rows = new SqlProgramCatalog(Conn, SqlProvider.Sqlite).Search(search, 200);
+        var rows = await new SqlProgramCatalog(Conn, SqlProvider.Sqlite).SearchAsync(search, 200, default);
 
         Assert.Equal([expected], rows.Select(r => r.ProgName));
     }
 
     /// <summary>Two programs share a code in the supplied extract, so the code alone does not fix the order.</summary>
     [Fact]
-    public void Programs_with_the_same_code_come_back_in_record_order()
+    public async Task Programs_with_the_same_code_come_back_in_record_order()
     {
         Execute("""
             CREATE TABLE qrcap1 (program TEXT, progname TEXT, mpc TEXT, mpc_name TEXT, budget NUMERIC, exptot NUMERIC, enctot NUMERIC);
@@ -99,7 +99,7 @@ public sealed class AdapterBehaviorTests : IDisposable
             INSERT INTO qrcap1 VALUES ('1','second by name','','',0,0,0), ('1','first by name','','',0,0,0);
             """);
 
-        var rows = new SqlProgramCatalog(Conn, SqlProvider.Sqlite).Search(null, 200);
+        var rows = await new SqlProgramCatalog(Conn, SqlProvider.Sqlite).SearchAsync(null, 200, default);
 
         Assert.Equal(["second by name", "first by name"], rows.Select(r => r.ProgName));
     }
@@ -110,11 +110,26 @@ public sealed class AdapterBehaviorTests : IDisposable
     /// failure must be the network's and not that refusal.
     /// </summary>
     [Fact]
-    public void The_sql_server_driver_is_allowed_to_open_a_connection()
+    public async Task The_sql_server_driver_is_allowed_to_open_a_connection()
     {
         const string NothingListens =
             "Server=tcp:127.0.0.1,1;Database=x;User Id=u;Password=p;Connect Timeout=2;ConnectRetryCount=0;Encrypt=False";
 
-        Assert.Throws<SqlException>(() => new SqlJournalLineSource(NothingListens, SqlProvider.SqlServer).JournalLines());
+        await Assert.ThrowsAsync<SqlException>(() =>
+            new SqlJournalLineSource(NothingListens, SqlProvider.SqlServer).JournalLinesAsync(default));
+    }
+
+    [Fact]
+    public async Task A_read_stops_when_its_caller_has_gone_away()
+    {
+        var gone = new CancellationToken(canceled: true);
+        var extract = $"Data Source={TestData.DatabasePath}";
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new SqlJournalLineSource(extract, SqlProvider.Sqlite).JournalLinesAsync(gone));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new SqlCapitalProgramSource(extract, SqlProvider.Sqlite).ProgramLinesAsync(gone));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new SqlProgramCatalog(extract, SqlProvider.Sqlite).SearchAsync(null, 5, gone));
     }
 }

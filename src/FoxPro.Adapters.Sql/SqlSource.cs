@@ -28,7 +28,7 @@ public enum SqlProvider
 /// Three things are not portable and are kept here, small and visible: row
 /// limiting (<see cref="LimitClause"/>), the column that holds record order
 /// (<see cref="RecordNumber"/>), and the catalog query in
-/// <see cref="ColumnExists"/>.
+/// <see cref="ColumnExistsAsync"/>.
 /// </para>
 /// </remarks>
 public abstract class SqlSource
@@ -48,7 +48,7 @@ public abstract class SqlSource
     /// Open a connection for the configured provider. The README states what has
     /// and has not been run against a SQL Server.
     /// </summary>
-    protected DbConnection OpenConnection()
+    protected async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
         DbConnection conn = Provider switch
         {
@@ -57,8 +57,16 @@ public abstract class SqlSource
             _ => throw new NotSupportedException($"unknown SQL provider: {Provider}"),
         };
 
-        conn.Open();
-        return conn;
+        try
+        {
+            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+            return conn;
+        }
+        catch
+        {
+            await conn.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>
@@ -114,9 +122,10 @@ public abstract class SqlSource
     };
 
     /// <summary>Does the table carry this column? Used to detect the missing QRCAP1.MDNUM.</summary>
-    protected bool ColumnExists(DbConnection conn, string table, string column)
+    protected async Task<bool> ColumnExistsAsync(
+        DbConnection conn, string table, string column, CancellationToken cancellationToken)
     {
-        using var cmd = conn.CreateCommand();
+        await using var cmd = conn.CreateCommand();
         cmd.CommandText = Provider switch
         {
             // A parameterized catalog query, so the table name never reaches
@@ -129,7 +138,8 @@ public abstract class SqlSource
         };
         AddParameter(cmd, "@t", table);
         AddParameter(cmd, "@c", column);
-        return Convert.ToInt32(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+        var count = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture) > 0;
     }
 
     protected static void AddParameter(DbCommand cmd, string name, object value)

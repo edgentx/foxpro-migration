@@ -24,15 +24,15 @@ public sealed class SqlJournalLineSource : SqlSource, IJournalLineSource
     {
     }
 
-    public IReadOnlyList<JournalLine> JournalLines()
+    public async Task<IReadOnlyList<JournalLine>> JournalLinesAsync(CancellationToken cancellationToken)
     {
-        using var conn = OpenConnection();
-        using var cmd = conn.CreateCommand();
+        await using var conn = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var cmd = conn.CreateCommand();
         cmd.CommandText = $"{Sql} ORDER BY {RecordNumber}";
 
         var rows = new List<JournalLine>();
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             rows.Add(new JournalLine(
                 LineAmt: Number(reader["lineamt"]),

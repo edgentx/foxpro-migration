@@ -15,12 +15,12 @@ public sealed class SqlProgramCatalog : SqlSource, IProgramCatalog
     {
     }
 
-    public IReadOnlyList<ProgramSummary> Search(string? q, int limit)
+    public async Task<IReadOnlyList<ProgramSummary>> SearchAsync(string? q, int limit, CancellationToken cancellationToken)
     {
         limit = Math.Clamp(limit, 1, MaxLimit);
 
-        using var conn = OpenConnection();
-        using var cmd = conn.CreateCommand();
+        await using var conn = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var cmd = conn.CreateCommand();
 
         var filter = string.IsNullOrWhiteSpace(q)
             ? string.Empty
@@ -39,8 +39,8 @@ public sealed class SqlProgramCatalog : SqlSource, IProgramCatalog
         AddParameter(cmd, "@lim", limit);
 
         var rows = new List<ProgramSummary>();
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             rows.Add(new ProgramSummary(
                 Program: Text(reader["program"]),

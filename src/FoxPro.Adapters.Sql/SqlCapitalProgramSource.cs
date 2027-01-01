@@ -32,17 +32,17 @@ public sealed class SqlCapitalProgramSource : SqlSource, ICapitalProgramSource
     {
     }
 
-    public IReadOnlyList<CapitalProgramLine> ProgramLines()
+    public async Task<IReadOnlyList<CapitalProgramLine>> ProgramLinesAsync(CancellationToken cancellationToken)
     {
-        using var conn = OpenConnection();
-        var hasMdNum = ColumnExists(conn, "qrcap1", "mdnum");
+        await using var conn = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var hasMdNum = await ColumnExistsAsync(conn, "qrcap1", "mdnum", cancellationToken).ConfigureAwait(false);
 
-        using var cmd = conn.CreateCommand();
+        await using var cmd = conn.CreateCommand();
         cmd.CommandText = $"{(hasMdNum ? WithMdNum : WithoutMdNum)} ORDER BY {RecordNumber}";
 
         var rows = new List<CapitalProgramLine>();
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             rows.Add(new CapitalProgramLine(
                 AppGrp: Text(reader["apprgrp"]),

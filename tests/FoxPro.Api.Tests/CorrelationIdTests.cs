@@ -1,4 +1,5 @@
 using System.Net;
+using FoxPro.Domain.Qr86_26;
 using FoxPro.Ports;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,7 @@ public sealed class CorrelationIdTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         public const string Secret = "server=db;password=hunter2";
 
-        public IReadOnlyList<FoxPro.Domain.Qr86_26.JournalLine> JournalLines() => throw new InvalidOperationException(Secret);
+        public Task<IReadOnlyList<JournalLine>> JournalLinesAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException(Secret);
     }
 }

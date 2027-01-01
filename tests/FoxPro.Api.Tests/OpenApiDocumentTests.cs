@@ -40,6 +40,14 @@ public sealed class OpenApiDocumentTests(ApiFactory factory) : IClassFixture<Api
         }
     }
 
+    [Fact]
+    public async Task An_endpoints_own_summary_wins_over_the_comment_on_its_handler()
+    {
+        var run = (await OperationsAsync()).Single(o => o.Path == "/api/modules/QR86_26/run").Operation;
+
+        Assert.StartsWith("QR86_26: migrated", run.GetProperty("summary").GetString(), StringComparison.Ordinal);
+    }
+
     async Task<List<(string Path, JsonElement Operation)>> OperationsAsync()
     {
         var document = await (await factory.CreateClient().GetAsync("/swagger/v1/swagger.json")).JsonAsync();

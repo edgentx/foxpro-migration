@@ -148,7 +148,7 @@ public static class ModuleEndpoints
         // startup, so the inventory cannot promise a run that does not exist.
         Delegate run = module.PrgName switch
         {
-            "QR86_26" => Qr86_26Endpoints.Run,
+            "QR86_26" => Qr86_26Endpoints.RunAsync,
             _ => throw new InvalidOperationException($"{module.PrgName} is marked migrated and has no run handler"),
         };
 

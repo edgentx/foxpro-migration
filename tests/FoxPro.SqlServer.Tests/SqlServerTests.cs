@@ -17,10 +17,10 @@ public sealed class SqlServerTests(SqlServerDatabase database) : IClassFixture<S
     static string Sqlite => $"Data Source={GoldenFile.DatabasePath};Mode=ReadOnly";
 
     [SqlServerFact]
-    public void The_journal_adapter_reads_the_same_lines_in_the_same_order()
+    public async Task The_journal_adapter_reads_the_same_lines_in_the_same_order()
     {
-        var expected = new SqlJournalLineSource(Sqlite, SqlProvider.Sqlite).JournalLines();
-        var actual = new SqlJournalLineSource(database.ConnectionString, SqlProvider.SqlServer).JournalLines();
+        var expected = await new SqlJournalLineSource(Sqlite, SqlProvider.Sqlite).JournalLinesAsync(default);
+        var actual = await new SqlJournalLineSource(database.ConnectionString, SqlProvider.SqlServer).JournalLinesAsync(default);
 
         Assert.Equal(1038, actual.Count);
         Assert.Contains(actual, l => decimal.Truncate(l.LineAmt) != l.LineAmt);
@@ -28,28 +28,28 @@ public sealed class SqlServerTests(SqlServerDatabase database) : IClassFixture<S
     }
 
     [SqlServerFact]
-    public void The_budget_adapter_reads_the_same_lines_in_the_same_order()
+    public async Task The_budget_adapter_reads_the_same_lines_in_the_same_order()
     {
-        var expected = new SqlCapitalProgramSource(Sqlite, SqlProvider.Sqlite).ProgramLines();
-        var actual = new SqlCapitalProgramSource(database.ConnectionString, SqlProvider.SqlServer).ProgramLines();
+        var expected = await new SqlCapitalProgramSource(Sqlite, SqlProvider.Sqlite).ProgramLinesAsync(default);
+        var actual = await new SqlCapitalProgramSource(database.ConnectionString, SqlProvider.SqlServer).ProgramLinesAsync(default);
 
         Assert.Equal(5655, actual.Count);
         Assert.Equal(expected, actual);
     }
 
     [SqlServerFact]
-    public void The_catalog_adapter_returns_the_same_rows_for_the_same_search()
+    public async Task The_catalog_adapter_returns_the_same_rows_for_the_same_search()
     {
         var expected = new SqlProgramCatalog(Sqlite, SqlProvider.Sqlite);
         var actual = new SqlProgramCatalog(database.ConnectionString, SqlProvider.SqlServer);
 
         foreach (var search in new[] { null, "park", "PARK", "_", "%", "[", "no program has this name" })
         {
-            Assert.Equal(expected.Search(search, 200), actual.Search(search, 200));
+            Assert.Equal(await expected.SearchAsync(search, 200, default), await actual.SearchAsync(search, 200, default));
         }
 
-        Assert.NotEmpty(actual.Search("park", 200));
-        Assert.Equal(5, actual.Search(null, 5).Count);
+        Assert.NotEmpty(await actual.SearchAsync("park", 200, default));
+        Assert.Equal(5, (await actual.SearchAsync(null, 5, default)).Count);
     }
 
     /// <summary>The whole application on the sqlserver setting, against the golden file.</summary>
@@ -82,8 +82,8 @@ public sealed class SqlServerTests(SqlServerDatabase database) : IClassFixture<S
             INSERT INTO dbo.qrcap1 VALUES (1, 'NEWG', 'NEWM', 'XYZ');
             """);
 
-        var line = Assert.Single(new SqlJournalLineSource(connectionString, SqlProvider.SqlServer).JournalLines());
-        var budget = Assert.Single(new SqlCapitalProgramSource(connectionString, SqlProvider.SqlServer).ProgramLines());
+        var line = Assert.Single(await new SqlJournalLineSource(connectionString, SqlProvider.SqlServer).JournalLinesAsync(default));
+        var budget = Assert.Single(await new SqlCapitalProgramSource(connectionString, SqlProvider.SqlServer).ProgramLinesAsync(default));
 
         Assert.Equal(new JournalLine(10.25m, 1, "AGO", "", 3, "DCAM", "MPCA", "2025-07-01"), line);
         Assert.Equal(new CapitalProgramLine("NEWG", "NEWM", "XYZ"), budget);

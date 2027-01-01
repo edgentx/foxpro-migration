@@ -16,15 +16,15 @@ namespace FoxPro.Ports;
 /// </remarks>
 public interface IJournalLineSource
 {
-    /// <summary>Every X86_26 line, in physical order.</summary>
-    IReadOnlyList<JournalLine> JournalLines();
+    /// <summary>Every X86_26 line, in record order.</summary>
+    Task<IReadOnlyList<JournalLine>> JournalLinesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The QRCAP1 budget lines the no-budget pass walks.</summary>
 public interface ICapitalProgramSource
 {
-    /// <summary>Every QRCAP1 line, in physical order.</summary>
-    IReadOnlyList<CapitalProgramLine> ProgramLines();
+    /// <summary>Every QRCAP1 line, in record order.</summary>
+    Task<IReadOnlyList<CapitalProgramLine>> ProgramLinesAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -34,7 +34,7 @@ public interface ICapitalProgramSource
 /// </summary>
 public interface IProgramCatalog
 {
-    IReadOnlyList<ProgramSummary> Search(string? q, int limit);
+    Task<IReadOnlyList<ProgramSummary>> SearchAsync(string? q, int limit, CancellationToken cancellationToken);
 }
 
 /// <summary>A QRCAP1 row as the catalog endpoint publishes it.</summary>

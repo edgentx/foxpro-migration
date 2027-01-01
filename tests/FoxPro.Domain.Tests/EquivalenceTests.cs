@@ -34,10 +34,10 @@ public sealed class EquivalenceTests
     static readonly JsonDocument Golden = LoadGolden();
 
     [Fact]
-    public void TableA_matches_the_vfp_oracle_row_for_row()
+    public async Task TableA_matches_the_vfp_oracle_row_for_row()
     {
         var expected = Golden.RootElement.GetProperty("table_a").EnumerateArray().ToList();
-        var actual = RunModule().TableA;
+        var actual = (await RunModuleAsync()).TableA;
 
         Assert.Equal(expected.Count, actual.Count);
 
@@ -67,10 +67,10 @@ public sealed class EquivalenceTests
     }
 
     [Fact]
-    public void TableB_matches_the_vfp_oracle_row_for_row()
+    public async Task TableB_matches_the_vfp_oracle_row_for_row()
     {
         var expected = Golden.RootElement.GetProperty("table_b").EnumerateArray().ToList();
-        var actual = RunModule().TableB;
+        var actual = (await RunModuleAsync()).TableB;
 
         Assert.Equal(expected.Count, actual.Count);
 
@@ -105,19 +105,19 @@ public sealed class EquivalenceTests
     /// producing numbers nobody checked.
     /// </summary>
     [Fact]
-    public void Diagnostics_agree_with_the_oracle_about_what_could_not_run()
+    public async Task Diagnostics_agree_with_the_oracle_about_what_could_not_run()
     {
         var oracleSaid = Golden.RootElement.GetProperty("diagnostics").EnumerateArray().Count();
-        var moduleSaid = RunModule().Diagnostics.Count;
+        var moduleSaid = (await RunModuleAsync()).Diagnostics.Count;
         Assert.Equal(oracleSaid, moduleSaid);
     }
 
-    static Qr86_26Result RunModule()
+    static async Task<Qr86_26Result> RunModuleAsync()
     {
         var conn = $"Data Source={TestData.DatabasePath}";
         var journal = new SqlJournalLineSource(conn, SqlProvider.Sqlite);
         var programs = new SqlCapitalProgramSource(conn, SqlProvider.Sqlite);
-        return Qr86_26Module.Run(journal.JournalLines(), programs.ProgramLines());
+        return Qr86_26Module.Run(await journal.JournalLinesAsync(default), await programs.ProgramLinesAsync(default));
     }
 
     static void AssertMoney(string where, string column, decimal expected, decimal actual)

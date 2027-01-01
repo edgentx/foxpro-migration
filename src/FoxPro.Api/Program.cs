@@ -96,7 +96,7 @@ builder.Services.AddSwaggerGen(c =>
     });
 
     c.SchemaFilter<DtoExampleSchemaFilter>();
-    c.OperationFilter<EndpointDocumentationFilter>();
+
 
     // 199 module operations plus the module surface: without stable, unique ids
     // the generated document is unusable by a client generator.
@@ -108,6 +108,10 @@ builder.Services.AddSwaggerGen(c =>
     {
         c.IncludeXmlComments(xml);
     }
+
+    // After the XML comments, so an endpoint's own documentation wins over the
+    // comment on the method that implements it.
+    c.OperationFilter<EndpointDocumentationFilter>();
 });
 
 var app = builder.Build();
@@ -159,11 +163,11 @@ app.UseSwaggerUI(o =>
 app.MapGet("/", () => Results.Redirect("/swagger"))
     .ExcludeFromDescription();
 
-app.MapGet("/api/health", (IJournalLineSource journal, IModuleInventory inv) =>
+app.MapGet("/api/health", async (IJournalLineSource journal, IModuleInventory inv, CancellationToken cancellationToken) =>
     {
         // Liveness that means something: it proves the adapters can read the
         // migrated tables, not merely that the process is up.
-        var lines = journal.JournalLines();
+        var lines = await journal.JournalLinesAsync(cancellationToken).ConfigureAwait(false);
         var modules = inv.All();
         return Results.Ok(new HealthDto(
             Status: "ok",
@@ -183,14 +187,15 @@ app.MapGet("/api/health", (IJournalLineSource journal, IModuleInventory inv) =>
             + "configured and how much of the inventory is migrated.")
         .Response("200", "health.200", "The service is up and the adapters can read."));
 
-app.MapGet("/api/qrcap1/programs", (string? q, int? limit, HttpContext ctx, IProgramCatalog catalog) =>
+app.MapGet("/api/qrcap1/programs", async (string? q, int? limit, HttpContext ctx, IProgramCatalog catalog, CancellationToken cancellationToken) =>
     {
         if (RequestChecks.Refuse(ctx, RequestChecks.Range("limit", limit, 1, SqlProgramCatalog.MaxLimit)) is { } refusal)
         {
             return refusal;
         }
 
-        var rows = catalog.Search(q, limit ?? 25)
+        var found = await catalog.SearchAsync(q, limit ?? 25, cancellationToken).ConfigureAwait(false);
+        var rows = found
             .Select(r => new ProgramSummaryDto(
                 r.Program, r.ProgName, r.Mpc, r.MpcName, r.Budget, r.ExpTot, r.EncTot, r.Unexpended))
             .ToList();
