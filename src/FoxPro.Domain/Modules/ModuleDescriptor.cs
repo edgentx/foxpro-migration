@@ -5,7 +5,7 @@ public enum ModuleStatus
 {
     /// <summary>
     /// The FoxPro source was supplied, translated into this solution, and its
-    /// output is proven against an oracle transcribed from that source.
+    /// output agrees with an oracle transcribed from that source.
     /// </summary>
     Migrated,
 
@@ -18,7 +18,7 @@ public enum ModuleStatus
 }
 
 /// <summary>
-/// One row of the 199-module inventory, plus the only two facts we can honestly
+/// One row of the 199-module inventory, plus the only two facts we can
 /// assert about it: whether we hold its source, and whether any of its data has
 /// been migrated.
 /// </summary>

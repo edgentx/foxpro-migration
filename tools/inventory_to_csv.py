@@ -2,9 +2,8 @@
 
 inventory.xlsx is what A&F attached: 199 rows of NAME (the functional grouping)
 and PRGNAME (the FoxPro program), and nothing else. No source, no descriptions,
-no schemas. That absence is the single most important fact about this migration,
-and it is why the generated CSV drives the API's honest status rather than a
-hand-maintained list somebody could quietly pad.
+no schemas. The generated CSV drives the status the API reports for
+each module, so there is no second list to keep in step.
 
 Reads the sheet with the standard library only, so no environment setup stands
 between a new inventory from A&F and a rebuilt API.

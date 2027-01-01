@@ -28,8 +28,8 @@ builder.Logging.AddJsonConsole(o =>
 
 // -------------------------------------------------------------- data path --
 // One switch decides the whole data path. Sqlite is the migrated extract the
-// demonstration runs on; SqlServer is the Commonwealth's target platform. The
-// adapters share their SQL, so this choice changes the driver and nothing else.
+// demonstration runs on; SqlServer is the target platform the solicitation
+// names. The adapters share their queries, so only the driver changes.
 var (provider, connectionString) = DatabaseSettings.From(builder.Configuration);
 
 builder.Services.AddSingleton<IJournalLineSource>(_ => new SqlJournalLineSource(connectionString, provider));
@@ -77,26 +77,27 @@ builder.Services.AddSwaggerGen(c =>
         Title = "Commonwealth of Massachusetts A&F: FoxPro module APIs",
         Version = "v1",
         Description =
-            "The FoxPro modules of the A&F budget system, republished as C#.NET Web APIs over SQL, "
-            + "per RFQ RQ-27-1003.\n\n"
+            "A demonstrator by Edgent LLC: one FoxPro module of the A&F budget system rewritten as a "
+            + "C# web API over SQL. It is not a service of the Commonwealth. The FoxPro source, the "
+            + "data and the module inventory are the Commonwealth's, from a public solicitation.\n\n"
             + "**What is real.** QR86_26 is translated in full from the supplied QR86_26.PRG. Both "
             + "tables it writes, QR86_26A and QR86_26B, are served with the PRG's own column names, "
-            + "and the translation is checked on every build against an oracle transcribed line for "
-            + "line from that source. QRCAP1's output table was attached and is migrated and readable.\n\n"
+            + "and the translation is checked on every build against Edgent's own Python "
+            + "transcription of that source, not against output captured from FoxPro. QRCAP1's output table was attached and is migrated and readable.\n\n"
             + "**What is not.** The inventory names 199 modules and one .prg was attached. The other "
             + "198 modules are published, callable, and answer 501 naming the source file that is "
-            + "missing. Nothing has been invented for them. GET /api/modules is the honest ledger.\n\n"
+            + "missing. Nothing has been invented for them. GET /api/modules lists the state of each.\n\n"
             + "**Architecture.** Hexagonal: a pure domain holding the translated logic, ports "
             + "describing what it needs, and SQL adapters as the only thing that touches a database. "
-            + "The same adapters run against SQLite for this demonstration and SQL Server in "
-            + "production, sharing one set of SQL statements behind a provider switch.\n\n"
+            + "This demonstration reads SQLite. The same adapters can be pointed at SQL Server by "
+            + "configuration; that path has a schema and an integration test and has not yet been "
+            + "run against a live SQL Server. It is not in production use anywhere.\n\n"
             + "Every operation below carries worked examples captured from real calls against the "
             + "Commonwealth's own extract. Press Try it out; the parameters are already filled in.",
-        Contact = new OpenApiContact { Name = "Edgent LLC", Email = "eric.diana@edgentllc.com" },
+        Contact = new OpenApiContact { Name = "Edgent LLC" },
     });
 
     c.SchemaFilter<DtoExampleSchemaFilter>();
-
 
     // 199 module operations plus the module surface: without stable, unique ids
     // the generated document is unusable by a client generator.
@@ -133,7 +134,7 @@ app.UseStatusCodePages();
 app.UseSwagger(c =>
 {
     // The document's server list is rewritten per request to the origin the
-    // request arrived on, so Try it out calls the address the evaluator is
+    // request arrived on, so Try it out calls the address the reader is
     // actually browsing rather than the pod's internal one. PathBase is empty
     // when ingress publishes at the root, which is the deployed arrangement.
     c.PreSerializeFilters.Add((doc, req) =>

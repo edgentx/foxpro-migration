@@ -12,7 +12,7 @@ namespace FoxPro.Api.Infrastructure;
 /// Every example in that file was CAPTURED from this API running against the
 /// Commonwealth's own extract, by tools/capture_examples.py. None of it is
 /// hand-typed. That matters more than it sounds: a hand-written example drifts
-/// from the real response the first time a column is added, and an evaluator
+/// from the real response the first time a column is added, and a reader
 /// who clicks Try-it-out and gets something different from the example on the
 /// page learns not to trust the document. Capturing makes the examples a
 /// regression surface instead of decoration.

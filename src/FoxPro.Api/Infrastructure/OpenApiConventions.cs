@@ -8,7 +8,7 @@ namespace FoxPro.Api.Infrastructure;
 /// The Swagger annotations every endpoint in this API is expected to carry.
 /// </summary>
 /// <remarks>
-/// The rule the endpoints below follow: an evaluator must be able to open
+/// The rule the endpoints below follow: a reader must be able to open
 /// /swagger, press Try-it-out on any operation, and get a working call without
 /// having read a single line of documentation first. That means every parameter
 /// arrives prefilled with a value that exists in the Commonwealth's data, and
@@ -79,7 +79,7 @@ public static class OpenApiConventions
         return op;
     }
 
-    /// <summary>Summary plus the long-form description an evaluator reads on the page.</summary>
+    /// <summary>Summary plus the long-form description a reader sees on the page.</summary>
     public static OpenApiOperation Describe(this OpenApiOperation op, string summary, string description)
     {
         ArgumentNullException.ThrowIfNull(op);

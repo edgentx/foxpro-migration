@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "captured_at": "2027-01-01T16:27:17+00:00",
+  "captured_at": "2027-01-01T16:36:18+00:00",
   "normalized_fields": {
    "correlation_id": "00000000-0000-0000-0000-000000000000",
    "duration_ms": 0,
@@ -19,28 +19,42 @@
  },
  "modules.200": {
   "awaiting_source": 198,
-  "count": 3,
+  "count": 5,
   "migrated": 1,
   "modules": [
    {
     "endpoint": "/api/modules/QR86_26/run",
     "name": "Capital Queries",
-    "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is proven against an oracle transcribed from the PRG on every CI run.",
+    "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is compared on every CI run with Edgent's own transcription of the PRG.",
     "prgname": "QR86_26",
     "status": "migrated"
    },
    {
-    "endpoint": "/api/modules/MAKE_TAX/run",
-    "name": "Data Population for Web",
+    "endpoint": "/api/modules/QRCAP_26/run",
+    "name": "Capital Queries",
     "notes": null,
-    "prgname": "MAKE_TAX",
+    "prgname": "QRCAP_26",
     "status": "awaiting-source"
    },
    {
-    "endpoint": "/api/modules/DRILL2B/run",
-    "name": "Data Population for Web",
+    "endpoint": "/api/modules/CF1_26/run",
+    "name": "Cash Flow",
     "notes": null,
-    "prgname": "DRILL2B",
+    "prgname": "CF1_26",
+    "status": "awaiting-source"
+   },
+   {
+    "endpoint": "/api/modules/CF2_26/run",
+    "name": "Cash Flow",
+    "notes": null,
+    "prgname": "CF2_26",
+    "status": "awaiting-source"
+   },
+   {
+    "endpoint": "/api/modules/CF1R_26/run",
+    "name": "Cash Flow",
+    "notes": null,
+    "prgname": "CF1R_26",
     "status": "awaiting-source"
    }
   ],
@@ -49,16 +63,17 @@
  "modules.item.200": {
   "endpoint": "/api/modules/QR86_26/run",
   "name": "Capital Queries",
-  "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is proven against an oracle transcribed from the PRG on every CI run.",
+  "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is compared on every CI run with Edgent's own transcription of the PRG.",
   "prgname": "QR86_26",
   "status": "migrated"
  },
  "problem.400": {
   "correlation_id": "00000000-0000-0000-0000-000000000000",
+  "detail": "level must be a whole number from 1 to 4.",
   "instance": "/api/qr86_26/table-a",
   "status": 400,
-  "title": "Bad Request",
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1"
+  "title": "Invalid request",
+  "type": "https://foxpro-demo.vforce360.ai/problems/invalid-request"
  },
  "problem.404": {
   "correlation_id": "00000000-0000-0000-0000-000000000000",
@@ -295,7 +310,7 @@
  "schema.module": {
   "endpoint": "/api/modules/QR86_26/run",
   "name": "Capital Queries",
-  "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is proven against an oracle transcribed from the PRG on every CI run.",
+  "notes": "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at /api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is compared on every CI run with Edgent's own transcription of the PRG.",
   "prgname": "QR86_26",
   "status": "migrated"
  },

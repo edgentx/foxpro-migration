@@ -7,7 +7,7 @@ Commonwealth's own extract. Nothing is hand-typed.
 That constraint is the point. A hand-written example is correct exactly once,
 and the first time a column moves it becomes a lie printed on the front page of
 the API. Capturing turns the examples into something CI can re-derive and diff,
-so a drifted example fails a build instead of misleading an evaluator.
+so a drifted example fails a build instead of misleading a reader.
 
 The ONE edit made to a captured response is NORMALIZE below: three fields are
 per-request by nature (the correlation id is a fresh GUID, the run summary
@@ -27,11 +27,11 @@ import json
 import urllib.error
 import urllib.request
 
-# key -> (method, path). Response bodies are trimmed by TRIM below so a captured
-# example stays readable on the Swagger page.
+# key -> (method, path). Each call is filtered or limited so that its complete
+# response is short enough to read on the Swagger page. None is trimmed afterward.
 CALLS = {
     "health.200": ("GET", "/api/health"),
-    "modules.200": ("GET", "/api/modules"),
+    "modules.200": ("GET", "/api/modules?q=_26"),
     "modules.item.200": ("GET", "/api/modules/QR86_26"),
     "qr86_26.table-a.200": ("GET", "/api/qr86_26/table-a?appgrp=DCAM&limit=3"),
     "qr86_26.table-b.200": ("GET", "/api/qr86_26/table-b?appgrp=DCAM&limit=3"),
@@ -40,28 +40,8 @@ CALLS = {
     "qrcap1.programs.200": ("GET", "/api/qrcap1/programs?q=park&limit=3"),
     "problem.404": ("GET", "/api/modules/NOT_A_MODULE"),
     "problem.501": ("GET", "/api/modules/QRCAP2B/run"),
-    # A genuinely unusable parameter, so the 400 example is a real response
-    # from this service rather than a 404 with its fields edited. An earlier
-    # version derived it, and the result carried the 404's `instance` path
-    # alongside a message about `limit` -- an example that could not have come
-    # from any real call, on the page that is supposed to teach people what
-    # real calls look like.
-    "problem.400": ("GET", "/api/qr86_26/table-a?limit=abc"),
+    "problem.400": ("GET", "/api/qr86_26/table-a?level=99"),
 }
-
-# The inventory example must show BOTH states side by side, because the honest
-# picture of this migration is one module migrated and 198 awaiting source. An
-# example showing only the migrated one would be true and still misleading.
-def trim_modules(body):
-    modules = body.get("modules", [])
-    migrated = [m for m in modules if m.get("status") == "migrated"]
-    awaiting = [m for m in modules if m.get("status") == "awaiting-source"]
-    body["modules"] = migrated[:1] + awaiting[:2]
-    body["count"] = len(body["modules"])
-    return body
-
-
-TRIM = {"modules.200": trim_modules}
 
 # Per-request values, replaced so the captured file is reproducible and the CI
 # diff means something. A real response carries a real correlation id, a real
@@ -121,8 +101,6 @@ def main():
         want = int(key.rsplit(".", 1)[-1])
         if status != want:
             raise SystemExit(f"{key}: {method} {path} returned {status}, expected {want}")
-        if key in TRIM:
-            body = TRIM[key](body)
         captured[key] = normalize(body)
         print(f"{key:32s} {status}  {method} {path}")
 
@@ -133,7 +111,7 @@ def main():
             continue
         rows = body.get(field) or []
         if not rows:
-            raise SystemExit(f"{key}: {source}.{field} came back empty, so there is nothing honest to show")
+            raise SystemExit(f"{key}: {source}.{field} came back empty, so there is nothing to show")
         captured[key] = rows[0]
 
     captured["_meta"] = {

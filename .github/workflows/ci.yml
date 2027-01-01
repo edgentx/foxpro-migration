@@ -3,8 +3,8 @@ name: CI
 # Runs on every pull request and on every push that is not a release. What it
 # checks, in order of how much it matters:
 #
-#   1. The translated QR86_26 still agrees with the FoxPro original, cell for
-#      cell, on the Commonwealth's own data.
+#   1. The translated QR86_26 still agrees with the oracle transcribed from the
+#      FoxPro source, cell for cell, on the Commonwealth's own data.
 #   2. The committed oracle output is still what the oracle produces, so nobody
 #      can quietly move the golden to make a divergence go away.
 #   3. The Swagger examples still match what the API actually returns.

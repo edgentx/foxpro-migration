@@ -17,8 +17,8 @@ namespace FoxPro.Api.Endpoints;
 /// missing artifact.
 /// </para>
 /// <para>
-/// The alternative, publishing 198 endpoints that return invented numbers, would
-/// demo better and be indefensible. A migration is judged on whether the new
+/// Publishing 198 endpoints that return invented numbers would be
+/// indefensible. A migration is judged on whether the new
 /// system agrees with the old one, and there is nothing to agree with until the
 /// source arrives.
 /// </para>
@@ -81,17 +81,16 @@ public static class ModuleEndpoints
             .Document(op => op
                 .Describe(
                     "The Commonwealth's 199-module inventory, with each module's true state",
-                    "Every module named in the RFQ's inventory spreadsheet, and for each one an honest "
-                    + "status.\n\n"
+                    "Every module named in the RFQ's inventory spreadsheet, with the state "
+                    + "of each.\n\n"
                     + "`migrated` means the FoxPro source was supplied, translated into this solution, "
-                    + "and its output is proven on every build against an oracle transcribed from that "
+                    + "and its output is compared on every build with Edgent's own transcription of that "
                     + "source. That set has exactly one member today, QR86_26, because exactly one .prg "
                     + "was attached to the RFQ.\n\n"
                     + "`awaiting-source` means the module is named in the inventory and its source has "
                     + "not been supplied. No logic is implemented for it and none is guessed at. Its "
                     + "endpoint exists, is callable, and answers 501 naming what is missing.\n\n"
-                    + "The example below shows one of each, side by side, which is the honest picture "
-                    + "of where this migration stands.")
+                    + "The example below shows both states.")
                 .Example("status", "migrated", "Filter by state: migrated or awaiting-source.")
                 .Example("name", "Capital Queries", "Filter by the inventory's functional grouping.")
                 .Example("q", "QR86", "Substring match on the FoxPro program name.")
@@ -158,11 +157,11 @@ public static class ModuleEndpoints
             .Produces<RunSummaryDto>(StatusCodes.Status200OK)
             .Document(op => op
                 .Describe(
-                    $"{module.PrgName}: migrated, translated and equivalence-proven",
+                    $"{module.PrgName}: migrated and translated",
                     $"{module.PrgName} is one of the {module.Name} modules. Its FoxPro source was "
                     + "supplied with the RFQ, translated into this solution's domain layer, and is "
-                    + "checked on every build against an oracle transcribed line for line from that "
-                    + "source.\n\n"
+                    + "compared on every build with Edgent's own line-for-line transcription of that "
+                    + "source. No output from a FoxPro runtime was available.\n\n"
                     + "This link runs the module and returns its run summary, the same answer as "
                     + "POST /api/qr86_26/run. The run only reads, so GET is safe. The two tables it "
                     + "computes are at GET /api/qr86_26/table-a and /api/qr86_26/table-b.")

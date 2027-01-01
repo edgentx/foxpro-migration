@@ -56,7 +56,7 @@ public sealed class {pascal}Row
     // TODO({prg}): one property per column of the PRG's CREATE TABLE.
 }}
 
-/// <summary>The module's output, plus anything the run could not honestly do.</summary>
+/// <summary>The module's output, plus the steps of the PRG that could not run.</summary>
 public sealed record {pascal}Result(
     IReadOnlyList<{pascal}Row> Rows,
     IReadOnlyList<string> Diagnostics);

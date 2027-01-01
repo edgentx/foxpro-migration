@@ -11,22 +11,22 @@ namespace FoxPro.Domain.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The golden file is the complete output of QR86_26.PRG, produced by
-/// tools/vfp_oracle.py, which is a deliberately dumb line-for-line
-/// transcription of the FoxPro source against the Commonwealth's own extract.
-/// This test runs the engineered C# translation over the same extract and
-/// requires every column of every row of both delivered tables to match.
+/// The golden file is what tools/vfp_oracle.py computes from the Commonwealth's
+/// extract. That oracle is Edgent's line-for-line Python transcription of
+/// QR86_26.PRG. It is not output captured from FoxPro: no FoxPro runtime was
+/// available. So this test shows that two separate readings of the same source
+/// agree, in every column of every row of both tables, and a misreading common
+/// to both would pass.
 /// </para>
 /// <para>
-/// The golden is committed, so `dotnet test` proves equivalence on any machine
+/// The golden is committed, so `dotnet test` makes the comparison on any machine
 /// with no Python and no FoxPro. Regenerate it only when the PRG changes, and
 /// review the diff when you do: a golden that moves without the source moving
 /// is the migration silently changing the Commonwealth's numbers.
 /// </para>
 /// <para>
-/// This is not ceremony. The first translation pass had the hierarchy level
-/// sets inverted, produced entirely plausible totals, and was caught by exactly
-/// this comparison.
+/// Rows are compared in the order both sides append them. That order has not
+/// been compared with the file FoxPro writes.
 /// </para>
 /// </remarks>
 public sealed class EquivalenceTests

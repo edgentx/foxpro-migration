@@ -78,7 +78,8 @@ public static class Qr86_26Endpoints
                     + "where the hierarchy does not balance.\n\n"
                     + "The response rows carry the PRG's own column names in its own order: "
                     + "flag, accept, appgrp, mpc, dept, actnum, level, ytd_lvl1..ytd_lvl4, level1..level4. "
-                    + "That is the shape the Commonwealth's existing consumers already read.")
+                    + "Row order is the order the module appends them and has not been compared with "
+                    + "the order FoxPro writes.")
                 .Example("appgrp", "DCAM", "Application group, e.g. DCAM, EOEA. Omit for all groups.")
                 .Example("date", "2025-06-27", "Accept date as yyyy-MM-dd. Omit for all dates.")
                 .Example("level", 1, "Hierarchy depth: 1 application group, 2 MPC, 3 department, 4 account.")
@@ -204,8 +205,8 @@ public static class Qr86_26Endpoints
                     "A convenience view over QR86_26A: the level-1 rows, sorted by accept date then "
                     + "application group. This is the question the module's title asks, 'look at cap "
                     + "movement by day for FY26', with the deeper hierarchy nodes filtered out.\n\n"
-                    + "Kept in the shape it was first published in rather than the PRG's column names, "
-                    + "because it is already in use. For the delivered table's exact contract use "
+                    + "The column names here are this API's own, not the PRG's. "
+                    + "For the delivered table's exact contract use "
                     + "/api/qr86_26/table-a.")
                 .Example("appgrp", "DCAM", "Application group, e.g. DCAM, EOEA. Omit for all groups.")
                 .Example("date", "2025-06-27", "Accept date as yyyy-MM-dd. Omit for all dates.")

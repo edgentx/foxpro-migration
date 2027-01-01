@@ -19,8 +19,7 @@ namespace FoxPro.Adapters.Sql;
 /// <para>
 /// This is not a stub waiting to be filled with guesses. A module whose source
 /// we have never seen has no knowable behavior, and publishing an endpoint that
-/// returned plausible-looking numbers for it would be the single worst thing
-/// this codebase could do to the Commonwealth.
+/// returned plausible-looking numbers for it would be worse than no endpoint.
 /// </para>
 /// </remarks>
 public sealed class CsvModuleInventory : IModuleInventory
@@ -29,15 +28,15 @@ public sealed class CsvModuleInventory : IModuleInventory
     static readonly HashSet<string> WithSource = new(StringComparer.OrdinalIgnoreCase) { "QR86_26" };
 
     /// <summary>
-    /// Facts worth stating that status alone does not carry. Keep this honest:
-    /// only things that are true of the artifacts actually in the repository.
+    /// Facts worth stating that status alone does not carry. Keep to
+    /// things that are true of the artifacts actually in the repository.
     /// </summary>
     static readonly Dictionary<string, string> Notes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["QR86_26"] =
             "Source supplied and translated. Output tables QR86_26A and QR86_26B are served at "
-            + "/api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is proven against "
-            + "an oracle transcribed from the PRG on every CI run.",
+            + "/api/qr86_26/table-a and /api/qr86_26/table-b, and the translation is compared "
+            + "on every CI run with Edgent's own transcription of the PRG.",
         ["QRCAP1"] =
             "Source NOT supplied, so its logic is not implemented. Its OUTPUT table was attached to "
             + "the RFQ, migrated, and is readable at /api/qrcap1/programs; that is a data migration, "
