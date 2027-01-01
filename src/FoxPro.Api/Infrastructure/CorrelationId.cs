@@ -35,7 +35,15 @@ public sealed class CorrelationIdMiddleware
 
         var correlationId = Sanitize(context.Request.Headers[HeaderName]) ?? Guid.NewGuid().ToString("n");
         context.Items[HeaderName] = correlationId;
-        context.Response.Headers[HeaderName] = correlationId;
+
+        // Set as the response starts, not here: the exception handler clears
+        // the headers before it writes a 500, and that is the answer whose
+        // correlation id matters most.
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers[HeaderName] = correlationId;
+            return Task.CompletedTask;
+        });
 
         using (_log.BeginScope(new Dictionary<string, object> { ["correlation_id"] = correlationId }))
         {
